@@ -1,187 +1,151 @@
 <div align="center">
-
-<img src="assets/images/logo.png" alt="FinTrack Logo" width="150"/>
+  <img src="assets/images/logo.png" alt="FinTrack logo" width="110" />
 
 # FinTrack
 
-### Smart Personal Finance Manager built with Flutter
+### Personal finance management built with Flutter
 
-Track your income, expenses, wallets, and financial goals with a beautiful, fast, and offline-first experience.
+Track income, expenses, wallets, and financial activity through a clean Material 3 experience.
 
-<p align="center">
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Release](https://img.shields.io/badge/Release-v1.0.0-success)](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack)
+[![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
-<a href="https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack">
-    <img src="https://img.shields.io/badge/Download-APK-2ea44f?style=for-the-badge&logo=android&logoColor=white"/>
-</a>
-
-</p>
+[Download the current release](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack)
 
 </div>
 
----
+## Overview
 
-# ✨ Features
+FinTrack is a Flutter personal finance app designed to make everyday money management simple. Users can organize money into purpose-based wallets, record cash in and cash out, review transactions, and generate financial reports.
 
-- 💰 Multiple Wallet Management
-- 📊 Beautiful Dashboard
-- 📈 Income & Expense Tracking
-- 📅 Transaction History
-- 📷 Attach Images to Transactions
-- 📄 Export Reports as PDF
-- 🌙 Light & Dark Theme
-- 🌐 English & Hindi Language Support
-- 🔐 Google Sign-In
-- 🔒 App Lock & Biometric Authentication
-- ☁️ Supabase Cloud Sync
-- 📱 Offline First using Isar Database
-- 🔄 Automatic Data Synchronization
-- 📉 Financial Reports
-- 💵 Multi-Currency Support
-- 🔍 Powerful Search & Filters
-- ⚡ Smooth Material 3 UI
+The app is currently being prepared for publication on the Google Play Store.
 
----
+## Features
 
-# 📱 Screenshots
+- Multiple wallets for budgets, trips, savings, business, education, and personal spending
+- Income and expense tracking
+- Monthly dashboard with balance and transaction summaries
+- Transaction history with search and filters
+- Image attachments for transactions
+- PDF financial reports
+- Google Sign-In and optional guest access
+- Supabase cloud synchronization
+- Isar local database
+- Biometric app lock and secure storage
+- English and Hindi language support
+- Multi-currency support
+- Material 3 interface with light and dark themes
 
-| Dashboard | Wallets | Transactions |
-|-----------|----------|--------------|
-| Add your screenshot | Add your screenshot | Add your screenshot |
+## How FinTrack Works
 
-| Reports | Settings | Create Wallet |
-|----------|-----------|---------------|
-| Add your screenshot | Add your screenshot | Add your screenshot |
+1. Create a wallet for a goal or purpose.
+2. Record money received with **Cash In**.
+3. Record spending with **Cash Out**.
+4. Review balances and transaction summaries from the dashboard.
+5. Export a PDF report when you need to share or archive your finances.
 
----
+## Tech Stack
 
-# 🚀 Tech Stack
+| Area | Technology |
+| --- | --- |
+| Framework | Flutter, Dart |
+| State management | Riverpod |
+| Navigation | GoRouter |
+| Local data | Isar |
+| Cloud | Supabase |
+| Authentication | Google Sign-In |
+| Security | local_auth, flutter_secure_storage |
+| Reports | pdf, excel |
+| UI | Material 3, dynamic color |
 
-- Flutter
-- Dart
-- Riverpod
-- Supabase
-- Isar Database
-- GoRouter
-- Material 3
-- Google Sign-In
-- PDF Package
-- Flutter Local Notifications
-
----
-
-# 📂 Project Structure
+## Project Structure
 
 ```text
 lib/
 ├── core/
 ├── features/
+│   ├── accounts/
+│   ├── analytics/
 │   ├── auth/
-│   ├── dashboard/
-│   ├── wallets/
-│   ├── transactions/
+│   ├── budget/
+│   ├── goals/
+│   ├── home/
+│   ├── onboarding/
 │   ├── reports/
 │   ├── settings/
-│   └── onboarding/
+│   ├── sync/
+│   └── transactions/
 ├── shared/
 └── main.dart
 ```
 
----
+## Getting Started
 
-# 📦 Installation
+### Requirements
 
-Clone the repository
+- Flutter SDK 3.x
+- Dart SDK 3.x
+- Android Studio or VS Code
+- A configured Supabase project for cloud features
+
+### Installation
 
 ```bash
 git clone https://github.com/vachaspatimishraa/fintrack.git
-```
-
-Go into the project
-
-```bash
 cd fintrack
-```
-
-Install dependencies
-
-```bash
 flutter pub get
-```
-
-Run the application
-
-```bash
 flutter run
 ```
 
----
+## Build
 
-# 🔨 Build Release APK
-
-Universal APK
+### Android APK
 
 ```bash
 flutter build apk --release
 ```
 
-Split APKs
+### Split APKs
 
 ```bash
 flutter build apk --release --split-per-abi
 ```
 
-Play Store Bundle
+### Google Play bundle
 
 ```bash
 flutter build appbundle --release
 ```
 
----
+## Release
 
-# 📁 Download APK
+The current Android release is available on the [FinTrack release page](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack).
 
-Download the latest APK from the Releases page.
+## Roadmap
 
-<p align="center">
+- Budget planning enhancements
+- Savings goals
+- Recurring transactions
+- Category analytics
+- Backup and restore
+- CSV import and export
+- Home-screen widgets
+- Google Play Store release
 
-<a href="https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack">
-<img src="https://img.shields.io/badge/⬇ Download Latest APK-2ea44f?style=for-the-badge"/>
-</a>
+## Contributing
 
-</p>
+Contributions and feedback are welcome. Fork the repository, create a focused branch, and open a pull request with a clear description of your change.
 
----
+## Author
 
-# 📌 Roadmap
+**Vachaspati Mishra** — Flutter Developer
 
-- Budget Planning
-- Savings Goals
-- Recurring Transactions
-- Category Analytics
-- Backup & Restore
-- CSV Import/Export
-- Home Screen Widgets
+- [Portfolio](https://vachaspatimishra.vercel.app)
+- [LinkedIn](https://www.linkedin.com/in/vachaspatimishra/)
+- [GitHub](https://github.com/vachaspatimishraa)
 
----
-
-# 🤝 Contributing
-
-Contributions are welcome!
-
-Feel free to fork the repository, create a new branch, and submit a pull request.
-
----
-
-# 📄 License
+## License
 
 This project is licensed under the MIT License.
-
----
-
-<div align="center">
-
-### ⭐ If you like this project, don't forget to star the repository!
-
-Made with ❤️ using Flutter
-
-</div>
