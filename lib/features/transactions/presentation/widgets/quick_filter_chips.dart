@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/transaction_list_controller.dart';
 
 class QuickFilterChips extends ConsumerWidget {
@@ -21,7 +22,7 @@ class QuickFilterChips extends ConsumerWidget {
             label: 'Today',
             isSelected: _isToday(filter.dateRange),
             onSelected: (selected) {
-              final range = selected ? DateTimeRange(
+              final range = selected ? DateRange(
                 start: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
                 end: DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day),
               ) : null;
@@ -36,7 +37,7 @@ class QuickFilterChips extends ConsumerWidget {
             label: 'Week',
             isSelected: _isPast7Days(filter.dateRange),
             onSelected: (selected) {
-              final range = selected ? DateTimeRange(
+              final range = selected ? DateRange(
                 start: DateTime.now().subtract(const Duration(days: 7)),
                 end: DateTime.now(),
               ) : null;
@@ -51,7 +52,7 @@ class QuickFilterChips extends ConsumerWidget {
             label: 'Month',
             isSelected: _isThisMonth(filter.dateRange),
             onSelected: (selected) {
-              final range = selected ? DateTimeRange(
+              final range = selected ? DateRange(
                 start: DateTime(DateTime.now().year, DateTime.now().month, 1),
                 end: DateTime(DateTime.now().year, DateTime.now().month + 1, 0),
               ) : null;
@@ -130,7 +131,7 @@ class QuickFilterChips extends ConsumerWidget {
     );
   }
 
-  bool _isToday(DateTimeRange? range) {
+  bool _isToday(DateRange? range) {
     if (range == null) return false;
     final now = DateTime.now();
     return range.start.year == now.year &&
@@ -141,13 +142,13 @@ class QuickFilterChips extends ConsumerWidget {
         range.end.day == now.day;
   }
 
-  bool _isPast7Days(DateTimeRange? range) {
+  bool _isPast7Days(DateRange? range) {
     if (range == null) return false;
     final diff = range.end.difference(range.start).inDays;
     return diff >= 6 && diff <= 8 && range.end.isAfter(DateTime.now().subtract(const Duration(minutes: 10)));
   }
 
-  bool _isThisMonth(DateTimeRange? range) {
+  bool _isThisMonth(DateRange? range) {
     if (range == null) return false;
     final now = DateTime.now();
     return range.start.year == now.year &&

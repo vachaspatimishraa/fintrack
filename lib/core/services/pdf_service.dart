@@ -132,8 +132,8 @@ class PdfService {
                   _buildTableCell('Date', headerStyle, isHeader: true),
                   _buildTableCell('Category', headerStyle, isHeader: true),
                   _buildTableCell('Title', headerStyle, isHeader: true),
-                  _buildTableCell('Cash In', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
-                  _buildTableCell('Cash Out', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
+                  _buildTableCell('Income', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
+                  _buildTableCell('Expense', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
                 ],
               ),
               // Data Rows
@@ -185,9 +185,12 @@ class PdfService {
     final file = File('${dir.path}/$fileName');
     await file.writeAsBytes(await pdf.save());
 
-    await Share.shareXFiles([
-      XFile(file.path),
-    ], text: 'My FinTrack Financial Report');
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path)],
+        text: 'My FinTrack Financial Report',
+      ),
+    );
   }
 
   static pw.Widget _buildTableCell(String text, pw.TextStyle style, {bool isHeader = false, pw.Alignment align = pw.Alignment.centerLeft}) {

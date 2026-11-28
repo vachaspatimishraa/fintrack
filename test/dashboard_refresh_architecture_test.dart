@@ -2,7 +2,7 @@ import 'dart:ffi';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/home/domain/models/dashboard_model.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 
 void main() {
   group('Dashboard Refresh Cross-Architecture Determinism Tests', () {
@@ -12,10 +12,14 @@ void main() {
     });
 
     test('Dashboard balance, income, expense calculation is consistent', () {
-      final account = AccountModel()
-        ..uuid = 'acc-wallet-1'
-        ..name = 'Primary Wallet'
-        ..balance = 1000.0;
+      final now = DateTime(2026, 1, 1);
+      final account = AccountEntity(
+        uuid: 'acc-wallet-1',
+        name: 'Primary Wallet',
+        balance: 1000.0,
+        createdAt: now,
+        updatedAt: now,
+      );
 
       final double incomeSum = 500.0;
       final double expenseSum = 200.0;

@@ -8,14 +8,45 @@ class GoalAnalyticsService {
 
   Future<GoalAnalyticsModel> analyze(String goalId) async {
     final contributions = await _repository.loadContributions(goalId);
-    
+    if (contributions.isEmpty) {
+      return GoalAnalyticsModel(
+        goalId: goalId,
+        monthlyProgress: const [],
+        averageMonthlyContribution: 0.0,
+        highestContribution: 0.0,
+        totalContributions: 0,
+        averageTimeBetweenContributions: Duration.zero,
+      );
+    }
+
+    final sorted = [...contributions]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final monthlyBuckets = <String, double>{};
+    double highest = 0.0;
+    double total = 0.0;
+
+    for (final c in sorted) {
+      total += c.amount;
+      if (c.amount > highest) highest = c.amount;
+      final key = '${c.createdAt.year}-${c.createdAt.month.toString().padLeft(2, '0')}';
+      monthlyBuckets[key] = (monthlyBuckets[key] ?? 0.0) + c.amount;
+    }
+
+    final monthlyProgress = monthlyBuckets.values.toList();
+    final avgMonthly = monthlyProgress.isNotEmpty ? total / monthlyProgress.length : 0.0;
+
+    Duration avgInterval = Duration.zero;
+    if (sorted.length >= 2) {
+      final totalSpan = sorted.last.createdAt.difference(sorted.first.createdAt);
+      avgInterval = Duration(milliseconds: totalSpan.inMilliseconds ~/ (sorted.length - 1));
+    }
+
     return GoalAnalyticsModel(
       goalId: goalId,
-      monthlyProgress: [],
-      averageMonthlyContribution: 0.0,
-      highestContribution: 0.0,
+      monthlyProgress: monthlyProgress,
+      averageMonthlyContribution: avgMonthly,
+      highestContribution: highest,
       totalContributions: contributions.length,
-      averageTimeBetweenContributions: Duration.zero,
+      averageTimeBetweenContributions: avgInterval,
     );
   }
 }

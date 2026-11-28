@@ -165,7 +165,7 @@ class ReportPreviewScreen extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -174,10 +174,13 @@ class ReportPreviewScreen extends ConsumerWidget {
           children: [
             Text('Dataset Distribution', style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 180,
-              child: CustomPaint(
-                painter: _PiePainter(slices: slices),
+            Semantics(
+              label: 'Custom report distribution pie chart with ${slices.length} slices',
+              child: SizedBox(
+                height: 180,
+                child: CustomPaint(
+                  painter: _PiePainter(slices: slices),
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -214,7 +217,7 @@ class ReportPreviewScreen extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -265,7 +268,7 @@ class ReportPreviewScreen extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -353,7 +356,8 @@ class _PiePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PiePainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PiePainter oldDelegate) =>
+      oldDelegate.slices != slices;
 }
 
 class _MetricCard extends StatelessWidget {
@@ -375,7 +379,7 @@ class _MetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withOpacity(0.5)),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

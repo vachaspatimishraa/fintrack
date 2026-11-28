@@ -19,9 +19,12 @@ class IncomePieChart extends StatelessWidget {
 
     return Column(
       children: [
-        CustomPaint(
-          size: const Size(120, 120),
-          painter: _PiePainter(categories: categories),
+        Semantics(
+          label: 'Income breakdown pie chart with ${categories.length} categories',
+          child: CustomPaint(
+            size: const Size(120, 120),
+            painter: _PiePainter(categories: categories),
+          ),
         ),
         const SizedBox(height: 16),
         Column(
@@ -83,5 +86,6 @@ class _PiePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PiePainter oldDelegate) =>
+      oldDelegate.categories != categories;
 }

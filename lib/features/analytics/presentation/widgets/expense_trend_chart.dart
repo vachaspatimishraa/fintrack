@@ -36,14 +36,17 @@ class ExpenseTrendChart extends ConsumerWidget {
       (prev, point) => point.amount > prev ? point.amount : prev,
     );
 
-    return SizedBox(
-      height: 200,
-      child: CustomPaint(
-        painter: _ExpenseTrendChartPainter(
-          points: points,
-          maxAmount: maxAmount,
+    return Semantics(
+      label: 'Expense trend line chart with ${points.length} data points',
+      child: SizedBox(
+        height: 200,
+        child: CustomPaint(
+          painter: _ExpenseTrendChartPainter(
+            points: points,
+            maxAmount: maxAmount,
+          ),
+          size: const Size(double.infinity, 200),
         ),
-        size: const Size(double.infinity, 200),
       ),
     );
   }
@@ -69,7 +72,7 @@ class _ExpenseTrendChartPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final fillPaint = Paint()
-      ..color = Colors.red.withOpacity(0.1)
+      ..color = Colors.red.withValues(alpha: 0.1)
       ..style = PaintingStyle.fill;
 
     final pointPaint = Paint()
@@ -126,5 +129,6 @@ class _ExpenseTrendChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _ExpenseTrendChartPainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.maxAmount != maxAmount;
 }

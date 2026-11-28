@@ -9,7 +9,7 @@ import 'package:fintrack/features/budget/domain/repositories/budget_repository.d
 import 'package:fintrack/features/budget/domain/entities/budget_event_bus.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_statistics.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_api_contract.dart';
-import 'package:fintrack/features/budget/domain/utils/budget_history_service.dart';
+import 'package:fintrack/features/budget/data/services/budget_history_service.dart';
 import 'package:fintrack/features/budget/domain/utils/budget_alert_engine.dart';
 import 'package:fintrack/features/budget/domain/utils/budget_performance_service.dart';
 import 'package:fintrack/features/budget/data/datasources/local/budget_alert_local_datasource.dart';
@@ -23,10 +23,11 @@ class BudgetRepositoryImpl implements BudgetRepository {
   final BudgetLocalDatasource _localDatasource;
   final BudgetRemoteDataSource _remoteDatasource;
   final SyncService _syncService;
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabase;
   final Isar _isar;
   final BudgetHistoryService _historyService;
   final BudgetAlertEngine _alertEngine;
+  final String? selectedAccountId;
   final BudgetEventBus _eventBus = BudgetEventBus();
 
   // Optimized Cache
@@ -38,8 +39,9 @@ class BudgetRepositoryImpl implements BudgetRepository {
     required BudgetLocalDatasource localDatasource,
     required BudgetRemoteDataSource remoteDatasource,
     required SyncService syncService,
-    required SupabaseClient supabase,
+    SupabaseClient? supabase,
     required Isar isar,
+    this.selectedAccountId,
   })  : _localDatasource = localDatasource,
         _remoteDatasource = remoteDatasource,
         _syncService = syncService,
@@ -48,7 +50,13 @@ class BudgetRepositoryImpl implements BudgetRepository {
         _historyService = BudgetHistoryService(isar),
         _alertEngine = BudgetAlertEngine(BudgetAlertRepositoryImpl(BudgetAlertLocalDatasource(isar)));
 
-  String get _currentUserId => _supabase.auth.currentUser?.id ?? '';
+  List<BudgetEntity> _filterByAccount(List<BudgetEntity> budgets) {
+    final accountId = selectedAccountId;
+    if (accountId == null || accountId.isEmpty) return budgets;
+    return budgets.where((b) => b.accountId == accountId).toList(growable: false);
+  }
+
+  String get _currentUserId => _supabase?.auth.currentUser?.id ?? '';
 
   void _invalidateCache() {
     _budgetCache.clear();
@@ -59,9 +67,14 @@ class BudgetRepositoryImpl implements BudgetRepository {
   @override
   Future<void> createBudget(BudgetEntity budget) async {
     return BudgetPerformanceService.track('createBudget', () async {
+      final effectiveAccountId =
+          (budget.accountId != null && budget.accountId!.isNotEmpty)
+              ? budget.accountId
+              : selectedAccountId;
       final newBudget = budget.copyWith(
         uuid: const Uuid().v4(),
         ownerId: _currentUserId,
+        accountId: effectiveAccountId,
         createdAt: DateTime.now(),
         updatedAt: DateTime.now(),
         syncStatus: 'pending',
@@ -219,32 +232,32 @@ class BudgetRepositoryImpl implements BudgetRepository {
   @override
   Stream<List<BudgetEntity>> watchBudgets() {
     return _localDatasource.watch(_currentUserId).map(
-          (models) => models.map(BudgetMapper.toEntity).toList(),
+          (models) => _filterByAccount(models.map(BudgetMapper.toEntity).toList()),
         );
   }
 
   @override
   Future<List<BudgetEntity>> getBudgets() async {
     final models = await _localDatasource.findAll(_currentUserId);
-    return models.map(BudgetMapper.toEntity).toList();
+    return _filterByAccount(models.map(BudgetMapper.toEntity).toList());
   }
 
   @override
   Future<List<BudgetEntity>> getActiveBudgets() async {
     final models = await _localDatasource.findActive(_currentUserId);
-    return models.map(BudgetMapper.toEntity).toList();
+    return _filterByAccount(models.map(BudgetMapper.toEntity).toList());
   }
 
   @override
   Future<List<BudgetEntity>> getCompletedBudgets() async {
     final models = await _localDatasource.getBudgetsByStatus(_currentUserId, BudgetApiContract.statusCompleted);
-    return models.map(BudgetMapper.toEntity).toList();
+    return _filterByAccount(models.map(BudgetMapper.toEntity).toList());
   }
 
   @override
   Future<List<BudgetEntity>> getCategoryBudgets() async {
     final models = await _localDatasource.getCategoryBudgets(_currentUserId);
-    return models.map(BudgetMapper.toEntity).toList();
+    return _filterByAccount(models.map(BudgetMapper.toEntity).toList());
   }
 
   @override
@@ -288,8 +301,11 @@ class BudgetRepositoryImpl implements BudgetRepository {
   }
 
   Future<double> _calculateSpentAmount(BudgetModel budget) async {
-    var query = _isar.transactionModels.filter()
-        .userIdEqualTo(budget.ownerId)
+    final userFilter = budget.ownerId.isEmpty
+        ? _isar.transactionModels.filter().userIdIsNull()
+        : _isar.transactionModels.filter().userIdEqualTo(budget.ownerId);
+
+    var query = userFilter
         .isDeletedEqualTo(false)
         .typeEqualTo('expense')
         .dateBetween(budget.startDate, budget.endDate);
@@ -316,7 +332,11 @@ class BudgetRepositoryImpl implements BudgetRepository {
     }
 
     return BudgetPerformanceService.track('calculateStatistics', () async {
-      final budgets = await _localDatasource.findAll(_currentUserId);
+      final allBudgets = await _localDatasource.findAll(_currentUserId);
+      final accountId = selectedAccountId;
+      final budgets = (accountId != null && accountId.isNotEmpty)
+          ? allBudgets.where((b) => b.accountId == accountId).toList(growable: false)
+          : allBudgets;
       double totalBudget = 0;
       double totalSpent = 0;
       int activeCount = 0;
@@ -367,7 +387,7 @@ class BudgetRepositoryImpl implements BudgetRepository {
 
   Future<void> synchronize() async {
     return BudgetPerformanceService.track('syncBudgets', () async {
-      final userId = _supabase.auth.currentUser?.id;
+      final userId = _supabase?.auth.currentUser?.id;
       if (userId == null) return;
 
       final remoteBudgets = await _remoteDatasource.download(userId);

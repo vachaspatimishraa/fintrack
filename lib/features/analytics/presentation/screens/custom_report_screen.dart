@@ -8,7 +8,6 @@ import 'package:fintrack/features/analytics/presentation/widgets/custom_report_b
 import 'package:fintrack/features/analytics/presentation/widgets/account_filter_sheet.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/category_filter_sheet.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/budget_filter_sheet.dart';
-import 'package:fintrack/features/analytics/presentation/widgets/custom_offline_banner.dart';
 import 'package:fintrack/features/analytics/presentation/screens/report_preview_screen.dart';
 import 'package:fintrack/features/analytics/presentation/screens/saved_reports_screen.dart';
 
@@ -20,8 +19,6 @@ class CustomReportScreen extends ConsumerStatefulWidget {
 }
 
 class _CustomReportScreenState extends ConsumerState<CustomReportScreen> {
-  final bool _offlineMode = false;
-
   void _showSaveDialog(BuildContext context, CustomReportController controller, String groupBy, String sortBy) {
     final nameController = TextEditingController();
     showDialog(
@@ -41,9 +38,10 @@ class _CustomReportScreenState extends ConsumerState<CustomReportScreen> {
             onPressed: () async {
               final name = nameController.text.trim();
               if (name.isNotEmpty) {
-                await controller.saveReport(name, groupBy, sortBy, 'bar');
+                final messenger = ScaffoldMessenger.of(context);
                 Navigator.of(ctx).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
+                await controller.saveReport(name, groupBy, sortBy, 'bar');
+                messenger.showSnackBar(
                   SnackBar(content: Text('Template "$name" saved successfully!')),
                 );
               }
@@ -86,7 +84,6 @@ class _CustomReportScreenState extends ConsumerState<CustomReportScreen> {
       ),
       body: Column(
         children: [
-          CustomOfflineBanner(isOffline: _offlineMode),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16.0),
@@ -103,7 +100,7 @@ class _CustomReportScreenState extends ConsumerState<CustomReportScreen> {
                     color: theme.colorScheme.surfaceContainerLow,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
                     ),
                     child: Padding(
                       padding: const EdgeInsets.all(16.0),

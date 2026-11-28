@@ -19,7 +19,7 @@ class HealthBreakdownCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -81,7 +81,7 @@ class HealthBreakdownCard extends StatelessWidget {
           child: LinearProgressIndicator(
             value: value / 100,
             color: barColor,
-            backgroundColor: barColor.withOpacity(0.12),
+            backgroundColor: barColor.withValues(alpha: 0.12),
             minHeight: 8,
           ),
         ),

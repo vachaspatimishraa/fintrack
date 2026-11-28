@@ -16,7 +16,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
   final TransactionLocalDatasource _localDatasource;
   final TransactionRemoteDataSource _remoteDatasource;
   final SyncService _syncService;
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabase;
   final Isar _isar;
   final TransactionEventBus _eventBus = TransactionEventBus();
 
@@ -24,7 +24,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
     required TransactionLocalDatasource localDatasource,
     required TransactionRemoteDataSource remoteDatasource,
     required SyncService syncService,
-    required SupabaseClient supabase,
+    SupabaseClient? supabase,
     required Isar isar,
   })  : _localDatasource = localDatasource,
         _remoteDatasource = remoteDatasource,
@@ -35,10 +35,19 @@ class TransactionRepositoryImpl implements TransactionRepository {
   // Reserved for sync engine usage
   TransactionRemoteDataSource get remoteDataSource => _remoteDatasource;
 
+  String? get _currentUserId => _supabase?.auth.currentUser?.id;
+
+  QueryBuilder<TransactionModel, TransactionModel, QAfterFilterCondition> _userFilter() {
+    final userId = _currentUserId;
+    if (userId != null) {
+      return _isar.transactionModels.filter().userIdEqualTo(userId);
+    }
+    return _isar.transactionModels.filter().userIdIsNull();
+  }
+
   @override
   Stream<List<TransactionEntity>> watchTransactions() {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.watchTransactions(userId).map(
+    return _localDatasource.watchTransactions(_currentUserId).map(
           (models) => models.map(TransactionMapper.toEntity).toList(),
         );
   }
@@ -54,10 +63,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<TransactionEntity>> watchRecentTransactions(int limit) {
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
-    return _isar.transactionModels
-        .filter()
-        .userIdEqualTo(userId)
+    return _userFilter()
         .isDeletedEqualTo(false)
         .sortByDateDesc()
         .limit(limit)
@@ -67,10 +73,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<TransactionEntity>> watchTransactionsByCategory(String category) {
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
-    return _isar.transactionModels
-        .filter()
-        .userIdEqualTo(userId)
+    return _userFilter()
         .categoryEqualTo(category)
         .isDeletedEqualTo(false)
         .watch(fireImmediately: true)
@@ -79,12 +82,9 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<TransactionEntity>> watchTransactionsByDate(DateTime date) {
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
     final startOfDay = DateTime(date.year, date.month, date.day);
     final endOfDay = startOfDay.add(const Duration(days: 1));
-    return _isar.transactionModels
-        .filter()
-        .userIdEqualTo(userId)
+    return _userFilter()
         .dateBetween(startOfDay, endOfDay)
         .isDeletedEqualTo(false)
         .watch(fireImmediately: true)
@@ -93,10 +93,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<TransactionEntity>> watchDeletedTransactions() {
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
-    return _isar.transactionModels
-        .filter()
-        .userIdEqualTo(userId)
+    return _userFilter()
         .isDeletedEqualTo(true)
         .watch(fireImmediately: true)
         .map((models) => models.map(TransactionMapper.toEntity).toList());
@@ -104,10 +101,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Stream<List<TransactionEntity>> watchPendingSyncTransactions() {
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
-    return _isar.transactionModels
-        .filter()
-        .userIdEqualTo(userId)
+    return _userFilter()
         .isSyncedEqualTo(false)
         .watch(fireImmediately: true)
         .map((models) => models.map(TransactionMapper.toEntity).toList());
@@ -115,8 +109,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Future<List<TransactionEntity>> getTransactions() async {
-    final userId = _supabase.auth.currentUser?.id;
-    final models = await _localDatasource.getTransactions(userId);
+    final models = await _localDatasource.getTransactions(_currentUserId);
     return models.map(TransactionMapper.toEntity).toList();
   }
 
@@ -129,11 +122,14 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Future<void> saveTransaction(TransactionEntity transaction) async {
-    final isNew = transaction.uuid.isEmpty;
-    final userId = _supabase.auth.currentUser?.id;
+    final existingBefore = transaction.uuid.isEmpty
+        ? null
+        : await _localDatasource.getTransactionByUuid(transaction.uuid);
+    final isNew = transaction.uuid.isEmpty || existingBefore == null;
+    final userId = _currentUserId;
 
     final updatedTx = transaction.copyWith(
-      uuid: isNew ? const Uuid().v4() : transaction.uuid,
+      uuid: transaction.uuid.isEmpty ? const Uuid().v4() : transaction.uuid,
       userId: userId,
       isSynced: false,
       createdAt: isNew ? DateTime.now() : transaction.createdAt,
@@ -142,22 +138,23 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
     final model = TransactionMapper.toModel(updatedTx);
 
-    // Save to local database (Isar) first and update account balance
+    // Save to local database (Isar) atomically and update account balance once
     await _isar.writeTxn(() async {
-      if (!isNew) {
-        final original =
-            await _isar.transactionModels.filter().uuidEqualTo(model.uuid).findFirst();
-        if (original != null) {
-          final originalAccount =
-              await _isar.accountModels.filter().uuidEqualTo(original.accountId).findFirst();
-          if (originalAccount != null) {
-            if (original.type == 'income') {
-              originalAccount.balance -= original.amount;
-            } else {
-              originalAccount.balance += original.amount;
-            }
-            await _isar.accountModels.put(originalAccount);
+      final existingInTxn =
+          await _isar.transactionModels.filter().uuidEqualTo(model.uuid).findFirst();
+      if (existingInTxn != null) {
+        model.id = existingInTxn.id;
+        final originalAccount = await _isar.accountModels
+            .filter()
+            .uuidEqualTo(existingInTxn.accountId)
+            .findFirst();
+        if (originalAccount != null) {
+          if (existingInTxn.type == 'income') {
+            originalAccount.balance -= existingInTxn.amount;
+          } else {
+            originalAccount.balance += existingInTxn.amount;
           }
+          await _isar.accountModels.put(originalAccount);
         }
       }
 
@@ -302,23 +299,10 @@ class TransactionRepositoryImpl implements TransactionRepository {
 
   @override
   Future<List<TransactionEntity>> getDeletedTransactions() async {
-    final userId = _supabase.auth.currentUser?.id;
-    final List<TransactionModel> models;
-    if (userId != null) {
-      models = await _isar.transactionModels
-          .filter()
-          .userIdEqualTo(userId)
-          .isDeletedEqualTo(true)
-          .sortByDateDesc()
-          .findAll();
-    } else {
-      models = await _isar.transactionModels
-          .filter()
-          .userIdIsNull()
-          .isDeletedEqualTo(true)
-          .sortByDateDesc()
-          .findAll();
-    }
+    final models = await _userFilter()
+        .isDeletedEqualTo(true)
+        .sortByDateDesc()
+        .findAll();
     return models.map(TransactionMapper.toEntity).toList();
   }
 
@@ -328,9 +312,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
     required int offset,
     required TransactionQueryFilter queryFilter,
   }) async {
-    final userId = _supabase.auth.currentUser?.id;
     final models = await _localDatasource.getTransactionsPaginated(
-      userId: userId,
+      userId: _currentUserId,
       limit: limit,
       offset: offset,
       queryFilter: queryFilter,

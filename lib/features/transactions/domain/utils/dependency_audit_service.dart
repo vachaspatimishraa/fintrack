@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 class DependencyAuditService {
   static const Set<String> allowedDependencies = {
     'flutter',
@@ -14,7 +16,7 @@ class DependencyAuditService {
   static bool verifyDependencies(List<String> packagesUsed) {
     for (final pkg in packagesUsed) {
       if (!allowedDependencies.contains(pkg)) {
-        print('[DEPS WARNING]: Package $pkg is not in the whitelist.');
+        developer.log('Package $pkg is not in the whitelist.', name: 'DependencyAudit');
         return false;
       }
     }

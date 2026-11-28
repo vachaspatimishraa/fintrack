@@ -22,7 +22,7 @@ class HealthTrendChart extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -37,12 +37,15 @@ class HealthTrendChart extends StatelessWidget {
                   ),
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              height: 180,
-              child: CustomPaint(
-                painter: _LineChartPainter(
-                  scores: historicalScores,
-                  theme: theme,
+            Semantics(
+              label: 'Historical financial wellness trend chart with ${historicalScores.length} entries',
+              child: SizedBox(
+                height: 180,
+                child: CustomPaint(
+                  painter: _LineChartPainter(
+                    scores: historicalScores,
+                    theme: theme,
+                  ),
                 ),
               ),
             ),
@@ -73,7 +76,7 @@ class _LineChartPainter extends CustomPainter {
 
     // Draw horizontal grid lines
     final gridPaint = Paint()
-      ..color = theme.colorScheme.outlineVariant.withOpacity(0.2)
+      ..color = theme.colorScheme.outlineVariant.withValues(alpha: 0.2)
       ..strokeWidth = 1.0;
 
     final textPainter = TextPainter(textDirection: TextDirection.ltr);
@@ -87,7 +90,7 @@ class _LineChartPainter extends CustomPainter {
       textPainter.text = TextSpan(
         text: label,
         style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
             ),
       );
       textPainter.layout();
@@ -133,8 +136,8 @@ class _LineChartPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          theme.colorScheme.primary.withOpacity(0.3),
-          theme.colorScheme.primary.withOpacity(0.0),
+          theme.colorScheme.primary.withValues(alpha: 0.3),
+          theme.colorScheme.primary.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTRB(paddingLeft, 0, size.width, chartHeight))
       ..style = PaintingStyle.fill;
@@ -172,5 +175,6 @@ class _LineChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _LineChartPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _LineChartPainter oldDelegate) =>
+      oldDelegate.scores != scores || oldDelegate.theme != theme;
 }

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fintrack/features/accounts/domain/utils/balance_calculator.dart';
-import 'package:fintrack/features/accounts/domain/utils/conflict_resolver.dart';
+import 'package:fintrack/features/accounts/data/services/conflict_resolver.dart';
 import 'package:fintrack/core/database/isar/collections/account_model.dart';
 
 void main() {

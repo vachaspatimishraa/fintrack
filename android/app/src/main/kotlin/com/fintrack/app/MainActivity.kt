@@ -5,17 +5,32 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.view.WindowManager
+import com.fintrack.app.widget.WalletWidgetProvider
+import com.fintrack.app.widget.WidgetBackgroundFlusher
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterFragmentActivity() {
     private val CHANNEL = "com.fintrack.app/security"
+    private val WIDGET_CHANNEL = "com.fintrack.app/home_widgets"
     private var pendingResult: MethodChannel.Result? = null
     private val REQUEST_CODE_CONFIRM_DEVICE_CREDENTIAL = 1001
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val widgetChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, WIDGET_CHANNEL)
+        widgetChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "refreshWidgets" -> {
+                    WalletWidgetProvider.refreshAllWidgets(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        WidgetBackgroundFlusher.attachMainChannel(widgetChannel)
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             if (call.method == "setScreenshotProtection") {
                 val enabled = call.argument<Boolean>("enabled") ?: false
@@ -44,6 +59,11 @@ class MainActivity : FlutterFragmentActivity() {
                 result.notImplemented()
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        WidgetBackgroundFlusher.detachMainChannel()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {

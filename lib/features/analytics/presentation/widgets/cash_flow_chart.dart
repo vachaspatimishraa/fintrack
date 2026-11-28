@@ -23,9 +23,12 @@ class CashFlowChart extends StatelessWidget {
 
     return Column(
       children: [
-        CustomPaint(
-          size: const Size(double.infinity, 220),
-          painter: _CashFlowPainter(points: report.points),
+        Semantics(
+          label: 'Cash flow chart showing income, expense, and net flow across ${report.points.length} periods',
+          child: CustomPaint(
+            size: const Size(double.infinity, 220),
+            painter: _CashFlowPainter(points: report.points),
+          ),
         ),
         const SizedBox(height: 12),
         Row(
@@ -90,11 +93,11 @@ class _CashFlowPainter extends CustomPainter {
     }
 
     final incomePaint = Paint()
-      ..color = Colors.green.withOpacity(0.15)
+      ..color = Colors.green.withValues(alpha: 0.15)
       ..style = PaintingStyle.fill;
 
     final expensePaint = Paint()
-      ..color = Colors.red.withOpacity(0.15)
+      ..color = Colors.red.withValues(alpha: 0.15)
       ..style = PaintingStyle.fill;
 
     final balancePaint = Paint()
@@ -136,5 +139,6 @@ class _CashFlowPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _CashFlowPainter oldDelegate) =>
+      oldDelegate.points != points;
 }

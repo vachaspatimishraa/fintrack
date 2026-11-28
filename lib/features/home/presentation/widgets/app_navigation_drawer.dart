@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:fintrack/core/constants/routes.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
-import 'package:fintrack/features/transactions/presentation/screens/transactions_screen.dart';
-import 'package:fintrack/features/accounts/presentation/screens/account_list_screen.dart';
-import 'package:fintrack/features/settings/presentation/screens/settings_screen.dart';
 import 'package:fintrack/core/utils/translations.dart';
 
 class AppNavigationDrawer extends ConsumerWidget {
@@ -26,29 +25,6 @@ class AppNavigationDrawer extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Brand Logo & Name Header
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              child: Row(
-                children: [
-                  Image.asset(
-                    'assets/images/logo.png',
-                    height: 36,
-                    width: 36,
-                  ),
-                  const SizedBox(width: 12),
-                  Text(
-                    'FinTrack',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
             // User section
             _buildUserSection(context, ref, authState, authController),
             const Divider(height: 1),
@@ -61,21 +37,49 @@ class AppNavigationDrawer extends ConsumerWidget {
                     context: context,
                     icon: Icon(Icons.receipt_long_outlined, color: Theme.of(context).colorScheme.primary),
                     label: context.translate('transactions'),
-                    destination: const TransactionsScreen(),
+                    route: AppRoutes.transactions,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   _buildMenuItem(
                     context: context,
                     icon: Icon(Icons.account_balance_wallet_outlined, color: Theme.of(context).colorScheme.primary),
                     label: context.translate('accounts'),
-                    destination: const AccountListScreen(),
+                    route: AppRoutes.accounts,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
+                  _buildMenuItem(
+                    context: context,
+                    icon: Icon(Icons.analytics_outlined, color: Theme.of(context).colorScheme.primary),
+                    label: 'Analytics',
+                    route: AppRoutes.analytics,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildMenuItem(
+                    context: context,
+                    icon: Icon(Icons.pie_chart_outline, color: Theme.of(context).colorScheme.primary),
+                    label: 'Budgets',
+                    route: AppRoutes.budgets,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildMenuItem(
+                    context: context,
+                    icon: Icon(Icons.flag_outlined, color: Theme.of(context).colorScheme.primary),
+                    label: 'Goals',
+                    route: AppRoutes.goals,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildMenuItem(
+                    context: context,
+                    icon: Icon(Icons.folder_copy_outlined, color: Theme.of(context).colorScheme.primary),
+                    label: 'Export History',
+                    route: AppRoutes.reports,
+                  ),
+                  const Divider(height: 24),
                   _buildMenuItem(
                     context: context,
                     icon: Icon(Icons.settings_outlined, color: Theme.of(context).colorScheme.primary),
                     label: context.translate('settings'),
-                    destination: const SettingsScreen(),
+                    route: AppRoutes.settings,
                   ),
                 ],
               ),
@@ -125,12 +129,16 @@ class AppNavigationDrawer extends ConsumerWidget {
                             child: CircularProgressIndicator(strokeWidth: 1.5),
                           )
                         else
-                          Text(
-                            context.translate('sign_in_with_google'),
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.primary,
-                              fontWeight: FontWeight.w500,
+                          Flexible(
+                            child: Text(
+                              context.translate('sign_in_with_google'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
                       ],
@@ -150,17 +158,10 @@ class AppNavigationDrawer extends ConsumerWidget {
       final avatarUrl = user?.userMetadata?['avatar_url'] ?? user?.userMetadata?['picture'];
 
       final syncState = ref.watch(syncStatusProvider);
-      final isConnected = ref.watch(connectivityStreamProvider).value ?? true;
 
-      String syncStatusText = 'Synced';
-      Color syncColor = Colors.green;
-      if (!isConnected) {
-        syncStatusText = 'Offline';
-        syncColor = Colors.red;
-      } else if (syncState.isSyncing) {
-        syncStatusText = 'Syncing...';
-        syncColor = Colors.amber;
-      }
+      final String syncStatusText =
+          syncState.isSyncing ? 'Syncing...' : 'Cloud Backup Active';
+      final Color syncColor = syncState.isSyncing ? Colors.amber : Colors.green;
 
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -219,7 +220,7 @@ class AppNavigationDrawer extends ConsumerWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  '$syncStatusText • Cloud Sync Enabled',
+                  syncStatusText,
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
@@ -286,7 +287,7 @@ class AppNavigationDrawer extends ConsumerWidget {
     required BuildContext context,
     required Widget icon,
     required String label,
-    required Widget destination,
+    required String route,
   }) {
     return ListTile(
       leading: icon,
@@ -298,13 +299,8 @@ class AppNavigationDrawer extends ConsumerWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       onTap: () {
-        // Close the drawer first
         Navigator.pop(context);
-        // Push the screen
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (context) => destination),
-        );
+        context.push(route);
       },
     );
   }

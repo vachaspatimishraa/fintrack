@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
+import 'package:fintrack/features/accounts/providers/account_provider.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/splash/providers/initialization_provider.dart';
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/budget/data/datasources/local/budget_local_datasource.dart';
@@ -22,22 +24,26 @@ final budgetLocalDatasourceProvider = Provider<BudgetLocalDatasource>((ref) {
 });
 
 final budgetRemoteDatasourceProvider = Provider<BudgetRemoteDataSource>((ref) {
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   return BudgetRemoteDataSource(supabase);
 });
 
 final budgetRepositoryProvider = Provider<BudgetRepository>((ref) {
+  ref.watch(authProvider.select((s) => s.status));
+  ref.watch(authProvider.select((s) => s.user?.id));
   final localDatasource = ref.watch(budgetLocalDatasourceProvider);
   final remoteDatasource = ref.watch(budgetRemoteDatasourceProvider);
   final syncService = ref.watch(syncServiceProvider);
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   final isarService = ref.watch(isarInitializationServiceProvider);
+  final selectedAccountId = ref.watch(currentAccountProvider);
   return BudgetRepositoryImpl(
     localDatasource: localDatasource,
     remoteDatasource: remoteDatasource,
     syncService: syncService,
     supabase: supabase,
     isar: isarService.isar,
+    selectedAccountId: selectedAccountId,
   );
 });
 

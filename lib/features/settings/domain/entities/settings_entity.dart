@@ -1,3 +1,5 @@
+import 'package:fintrack/core/utils/collection_equality.dart';
+
 class SettingsEntity {
   final String themeMode; // system, light, dark, amoled
   final bool dynamicColor;
@@ -25,7 +27,7 @@ class SettingsEntity {
   final bool developerModeEnabled;
   final Map<String, bool> featureFlags;
 
-  SettingsEntity({
+  const SettingsEntity({
     this.themeMode = 'system',
     this.dynamicColor = true,
     this.amoledMode = false,
@@ -99,4 +101,58 @@ class SettingsEntity {
       featureFlags: featureFlags ?? this.featureFlags,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is SettingsEntity &&
+        other.themeMode == themeMode &&
+        other.dynamicColor == dynamicColor &&
+        other.amoledMode == amoledMode &&
+        other.currency == currency &&
+        other.language == language &&
+        other.appLockEnabled == appLockEnabled &&
+        other.biometricEnabled == biometricEnabled &&
+        other.hasPin == hasPin &&
+        other.sessionTimeout == sessionTimeout &&
+        other.hideAccountBalances == hideAccountBalances &&
+        other.hideDashboardAmounts == hideDashboardAmounts &&
+        other.hideRecentTransactions == hideRecentTransactions &&
+        other.hideAnalyticsValues == hideAnalyticsValues &&
+        other.screenshotProtectionEnabled == screenshotProtectionEnabled &&
+        other.backupEnabled == backupEnabled &&
+        other.syncEnabled == syncEnabled &&
+        other.displayDensity == displayDensity &&
+        other.animationEnabled == animationEnabled &&
+        other.iconStyle == iconStyle &&
+        other.lastSyncAt == lastSyncAt &&
+        other.developerModeEnabled == developerModeEnabled &&
+        mapEquals(other.featureFlags, featureFlags);
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+        themeMode,
+        dynamicColor,
+        amoledMode,
+        currency,
+        language,
+        appLockEnabled,
+        biometricEnabled,
+        hasPin,
+        sessionTimeout,
+        hideAccountBalances,
+        hideDashboardAmounts,
+        hideRecentTransactions,
+        hideAnalyticsValues,
+        screenshotProtectionEnabled,
+        backupEnabled,
+        syncEnabled,
+        displayDensity,
+        animationEnabled,
+        iconStyle,
+        lastSyncAt,
+        developerModeEnabled,
+        mapHashCode(featureFlags),
+      ]);
 }

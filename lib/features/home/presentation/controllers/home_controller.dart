@@ -1,10 +1,13 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/home/providers/home_provider.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
-import 'package:fintrack/core/services/pdf_service.dart';
-import 'package:fintrack/core/services/excel_service.dart';
+import 'package:fintrack/features/reports/data/services/pdf_export_service.dart';
+import 'package:fintrack/features/reports/data/services/excel_export_service.dart';
+import 'package:fintrack/features/reports/data/services/csv_export_service.dart';
+import 'package:fintrack/features/reports/providers/report_history_provider.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
 
 class HomeController {
   final Ref _ref;
@@ -21,7 +24,7 @@ class HomeController {
     notifier.setDateRange(range);
   }
 
-  void setCustomDateRange(DateTimeRange range) {
+  void setCustomDateRange(DateRange range) {
     _ref.read(homeStateProvider.notifier).setDateRange(range);
   }
 
@@ -44,14 +47,49 @@ class HomeController {
     await _ref.read(homeStateProvider.notifier).refreshDashboard();
   }
 
+  String get _ownerId => _ref.read(authProvider).user?.id ?? 'local';
+
   Future<void> exportPdf(List<TransactionEntity> transactions, String accountName) async {
-    final pdfService = PdfService();
-    await pdfService.exportTransactions(transactions, 'Report: $accountName');
+    final historyRepo = _ref.read(reportHistoryRepositoryProvider);
+    final accountId = _ref.read(currentAccountProvider);
+    final pdfService = PDFExportService(historyRepo);
+    await pdfService.exportTransactions(
+      transactions,
+      title: 'Report: $accountName',
+      ownerId: _ownerId,
+      accountId: accountId,
+      accountName: accountName,
+      share: true,
+    );
   }
 
   Future<void> exportExcel(List<TransactionEntity> transactions) async {
-    final excelService = ExcelService();
-    await excelService.exportTransactions(transactions);
+    final historyRepo = _ref.read(reportHistoryRepositoryProvider);
+    final accountId = _ref.read(currentAccountProvider);
+    final accountName = _ref.read(currentAccountModelProvider)?.name;
+    final excelService = ExcelExportService(historyRepo);
+    await excelService.exportTransactions(
+      transactions,
+      title: accountName != null ? 'Transactions: $accountName' : 'FinTrack Transactions',
+      ownerId: _ownerId,
+      accountId: accountId,
+      accountName: accountName,
+      share: true,
+    );
+  }
+
+  Future<void> exportCsv(List<TransactionEntity> transactions, String accountName) async {
+    final historyRepo = _ref.read(reportHistoryRepositoryProvider);
+    final accountId = _ref.read(currentAccountProvider);
+    final csvService = CsvExportService(historyRepo);
+    await csvService.exportTransactions(
+      transactions,
+      title: 'CSV: $accountName',
+      ownerId: _ownerId,
+      accountId: accountId,
+      accountName: accountName,
+      share: true,
+    );
   }
 }
 

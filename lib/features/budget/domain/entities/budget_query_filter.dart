@@ -36,4 +36,26 @@ class BudgetQueryFilter {
       sortBy: sortBy ?? this.sortBy,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BudgetQueryFilter &&
+        other.query == query &&
+        other.status == status &&
+        other.categoryId == categoryId &&
+        other.accountId == accountId &&
+        other.budgetType == budgetType &&
+        other.sortBy == sortBy;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        query,
+        status,
+        categoryId,
+        accountId,
+        budgetType,
+        sortBy,
+      );
 }

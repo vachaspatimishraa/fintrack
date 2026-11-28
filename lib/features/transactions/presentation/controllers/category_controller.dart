@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fintrack/core/database/isar/collections/category_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/category_entity.dart';
 import 'package:fintrack/features/transactions/providers/transaction_provider.dart';
 
 class CategoryController {
@@ -7,7 +7,7 @@ class CategoryController {
 
   CategoryController(this._ref);
 
-  Future<void> saveCategory(CategoryModel category) {
+  Future<void> saveCategory(CategoryEntity category) {
     return _ref.read(categoryRepositoryProvider).saveCategory(category);
   }
 
@@ -15,11 +15,11 @@ class CategoryController {
     return _ref.read(categoryRepositoryProvider).deleteCategory(uuid);
   }
 
-  Future<void> reorderCategories(List<CategoryModel> categories) {
+  Future<void> reorderCategories(List<CategoryEntity> categories) {
     return _ref.read(categoryRepositoryProvider).reorderCategories(categories);
   }
 
-  Future<List<CategoryModel>> getRecentCategories(int limit) {
+  Future<List<CategoryEntity>> getRecentCategories(int limit) {
     return _ref.read(categoryRepositoryProvider).getRecentCategories(limit);
   }
 }

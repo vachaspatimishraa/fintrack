@@ -1,4 +1,5 @@
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/core/utils/collection_equality.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 
 enum HomeSyncStatus {
@@ -9,7 +10,7 @@ enum HomeSyncStatus {
 }
 
 class DashboardModel {
-  final AccountModel? currentAccount;
+  final AccountEntity? currentAccount;
   final double income;
   final double expense;
   final double balance;
@@ -28,7 +29,7 @@ class DashboardModel {
   });
 
   DashboardModel copyWith({
-    AccountModel? currentAccount,
+    AccountEntity? currentAccount,
     double? income,
     double? expense,
     double? balance,
@@ -47,4 +48,28 @@ class DashboardModel {
       syncStatus: syncStatus ?? this.syncStatus,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is DashboardModel &&
+        other.currentAccount == currentAccount &&
+        other.income == income &&
+        other.expense == expense &&
+        other.balance == balance &&
+        other.transactionCount == transactionCount &&
+        listEquals(other.recentTransactions, recentTransactions) &&
+        other.syncStatus == syncStatus;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        currentAccount,
+        income,
+        expense,
+        balance,
+        transactionCount,
+        Object.hashAll(recentTransactions),
+        syncStatus,
+      );
 }

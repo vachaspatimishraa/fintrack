@@ -8,7 +8,7 @@ import 'package:fintrack/features/transactions/providers/transaction_provider.da
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_query_filter.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/transactions/domain/repositories/transaction_repository.dart';
 
 class FakeTransactionRepository implements TransactionRepository {
@@ -102,10 +102,14 @@ void main() {
     );
 
     final fakeRepo = FakeTransactionRepository(transaction);
-    final account = AccountModel()
-      ..uuid = 'acc-1'
-      ..name = 'Cash Wallet'
-      ..balance = 100.0;
+    final now = DateTime(2026, 1, 1);
+    final account = AccountEntity(
+      uuid: 'acc-1',
+      name: 'Cash Wallet',
+      balance: 100.0,
+      createdAt: now,
+      updatedAt: now,
+    );
 
     final homeKey = GlobalKey();
 

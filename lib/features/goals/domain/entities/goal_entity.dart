@@ -87,4 +87,41 @@ class GoalEntity {
       version: version ?? this.version,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is GoalEntity &&
+        other.uuid == uuid &&
+        other.ownerId == ownerId &&
+        other.title == title &&
+        other.description == description &&
+        other.targetAmount == targetAmount &&
+        other.currentAmount == currentAmount &&
+        other.currency == currency &&
+        other.startDate == startDate &&
+        other.deadline == deadline &&
+        other.status == status &&
+        other.priority == priority &&
+        other.category == category &&
+        other.isDeleted == isDeleted &&
+        other.syncStatus == syncStatus &&
+        other.version == version;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        ownerId,
+        title,
+        targetAmount,
+        currentAmount,
+        deadline,
+        status,
+        priority,
+        category,
+        updatedAt,
+        isDeleted,
+        version,
+      );
 }

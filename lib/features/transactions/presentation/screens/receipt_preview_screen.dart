@@ -2,12 +2,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:fintrack/core/database/isar/collections/receipt_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/receipt_entity.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/receipt_controller.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/receipt_picker_bottom_sheet.dart';
 
 class ReceiptPreviewScreen extends ConsumerStatefulWidget {
-  final ReceiptModel receipt;
+  final ReceiptEntity receipt;
 
   const ReceiptPreviewScreen({super.key, required this.receipt});
 
@@ -16,7 +16,7 @@ class ReceiptPreviewScreen extends ConsumerStatefulWidget {
 }
 
 class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
-  late ReceiptModel _receipt;
+  late ReceiptEntity _receipt;
 
   @override
   void initState() {
@@ -25,10 +25,11 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
   }
 
   void _handleShare() {
-    Share.shareXFiles([XFile(_receipt.localPath)]);
+    SharePlus.instance.share(ShareParams(files: [XFile(_receipt.localPath)]));
   }
 
   void _handleReplace() {
+    final messenger = ScaffoldMessenger.of(context);
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -43,12 +44,14 @@ class _ReceiptPreviewScreenState extends ConsumerState<ReceiptPreviewScreen> {
               await controller.deleteReceipt(_receipt.uuid);
               // Attach new
               final newReceipt = await controller.attachReceipt(_receipt.transactionId, file);
-              setState(() {
-                _receipt = newReceipt;
-              });
+              if (mounted) {
+                setState(() {
+                  _receipt = newReceipt;
+                });
+              }
             } catch (e) {
               if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                messenger.showSnackBar(
                   SnackBar(content: Text('Replace error: $e')),
                 );
               }

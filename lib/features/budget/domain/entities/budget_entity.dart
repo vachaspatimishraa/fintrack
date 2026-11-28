@@ -104,4 +104,42 @@ class BudgetEntity {
       version: version ?? this.version,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BudgetEntity &&
+        other.uuid == uuid &&
+        other.ownerId == ownerId &&
+        other.title == title &&
+        other.budgetType == budgetType &&
+        other.amount == amount &&
+        other.currency == currency &&
+        other.startDate == startDate &&
+        other.endDate == endDate &&
+        other.categoryId == categoryId &&
+        other.accountId == accountId &&
+        other.spentAmount == spentAmount &&
+        other.remainingAmount == remainingAmount &&
+        other.progress == progress &&
+        other.status == status &&
+        other.isDeleted == isDeleted &&
+        other.syncStatus == syncStatus &&
+        other.version == version;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        ownerId,
+        title,
+        budgetType,
+        amount,
+        startDate,
+        endDate,
+        spentAmount,
+        status,
+        isDeleted,
+        version,
+      );
 }

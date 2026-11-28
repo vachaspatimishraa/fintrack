@@ -77,48 +77,51 @@ class _HealthProgressRingState extends State<HealthProgressRing> with SingleTick
         return Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SizedBox(
-              width: 160,
-              height: 160,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  CustomPaint(
-                    size: const Size(160, 160),
-                    painter: _RingPainter(
-                      score: _animation.value,
-                      color: color,
-                      trackColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+            Semantics(
+              label: 'Financial health score ${_animation.value.toStringAsFixed(0)} out of 100',
+              child: SizedBox(
+                width: 160,
+                height: 160,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    CustomPaint(
+                      size: const Size(160, 160),
+                      painter: _RingPainter(
+                        score: _animation.value,
+                        color: color,
+                        trackColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+                      ),
                     ),
-                  ),
-                  Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _animation.value.toStringAsFixed(0),
-                        style: theme.textTheme.displayMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurface,
-                            ),
-                      ),
-                      Text(
-                        'Score',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                      ),
-                    ],
-                  ),
-                ],
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _animation.value.toStringAsFixed(0),
+                          style: theme.textTheme.displayMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                        ),
+                        Text(
+                          'Score',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: color.withOpacity(0.24)),
+                border: Border.all(color: color.withValues(alpha: 0.24)),
               ),
               child: Text(
                 widget.rating,

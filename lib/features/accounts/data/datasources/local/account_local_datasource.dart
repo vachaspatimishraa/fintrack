@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'package:isar/isar.dart';
 import 'package:fintrack/core/database/isar/collections/account_model.dart';
 
@@ -112,8 +113,7 @@ class AccountLocalDatasource {
         await _isar.accountModels.put(account);
       });
     } catch (e) {
-      // ignore: avoid_print
-      print('ISAR PUT ACCOUNT FAILED: $e');
+      developer.log('ISAR PUT ACCOUNT FAILED: $e', name: 'AccountLocalDatasource');
       rethrow;
     }
   }

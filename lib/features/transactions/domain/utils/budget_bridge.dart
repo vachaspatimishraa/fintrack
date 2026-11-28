@@ -1,7 +1,8 @@
+import 'dart:developer' as developer;
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 
 class BudgetBridge {
   static void notifyBudgetUpdate(TransactionEntity tx) {
-    print('[BUDGET BRIDGE]: Notified transaction update for UUID: ${tx.uuid}');
+    developer.log('Notified transaction update for UUID: ${tx.uuid}', name: 'BudgetBridge');
   }
 }

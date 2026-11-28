@@ -24,9 +24,12 @@ class IncomeTrendChart extends StatelessWidget {
       );
     }
 
-    return CustomPaint(
-      size: const Size(double.infinity, 180),
-      painter: _IncomeTrendPainter(points: points),
+    return Semantics(
+      label: 'Income trend chart with ${points.length} data points',
+      child: CustomPaint(
+        size: const Size(double.infinity, 180),
+        painter: _IncomeTrendPainter(points: points),
+      ),
     );
   }
 }
@@ -82,5 +85,6 @@ class _IncomeTrendPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _IncomeTrendPainter oldDelegate) =>
+      oldDelegate.points != points;
 }

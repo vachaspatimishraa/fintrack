@@ -15,7 +15,8 @@ import 'package:fintrack/features/accounts/presentation/widgets/rename_account_d
 import 'package:fintrack/features/accounts/presentation/widgets/archive_account_dialog.dart';
 import 'package:fintrack/features/accounts/presentation/widgets/delete_account_dialog.dart';
 import 'package:fintrack/core/utils/formatter.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class AccountListScreen extends ConsumerWidget {
   const AccountListScreen({super.key});
@@ -47,8 +48,10 @@ class AccountListScreen extends ConsumerWidget {
           )
         ],
       ),
-      body: Column(
-        children: [
+      body: AdaptiveCenteredBody(
+        maxWidth: 840,
+        child: Column(
+          children: [
           // Total Balance Banner
           Container(
             width: double.infinity,
@@ -213,10 +216,11 @@ class AccountListScreen extends ConsumerWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
-  void _showOptionsSheet(BuildContext context, WidgetRef ref, AccountModel account) {
+  void _showOptionsSheet(BuildContext context, WidgetRef ref, AccountEntity account) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(

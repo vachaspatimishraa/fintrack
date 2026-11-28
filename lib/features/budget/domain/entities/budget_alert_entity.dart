@@ -16,7 +16,7 @@ class BudgetAlertEntity {
   final DateTime createdAt;
   final String syncStatus;
 
-  BudgetAlertEntity({
+  const BudgetAlertEntity({
     required this.uuid,
     required this.budgetId,
     required this.alertType,
@@ -72,4 +72,46 @@ class BudgetAlertEntity {
       syncStatus: syncStatus ?? this.syncStatus,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BudgetAlertEntity &&
+        other.uuid == uuid &&
+        other.budgetId == budgetId &&
+        other.alertType == alertType &&
+        other.severity == severity &&
+        other.title == title &&
+        other.message == message &&
+        other.threshold == threshold &&
+        other.triggered == triggered &&
+        other.triggeredAt == triggeredAt &&
+        other.dismissed == dismissed &&
+        other.dismissedAt == dismissedAt &&
+        other.resolved == resolved &&
+        other.resolvedAt == resolvedAt &&
+        other.actionTaken == actionTaken &&
+        other.createdAt == createdAt &&
+        other.syncStatus == syncStatus;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        budgetId,
+        alertType,
+        severity,
+        title,
+        message,
+        threshold,
+        triggered,
+        triggeredAt,
+        dismissed,
+        dismissedAt,
+        resolved,
+        resolvedAt,
+        actionTaken,
+        createdAt,
+        syncStatus,
+      );
 }

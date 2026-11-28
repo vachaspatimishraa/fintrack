@@ -24,7 +24,7 @@ class OfflineBanner extends StatelessWidget {
         vertical: 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.orange.withOpacity(0.1),
+        color: Colors.orange.withValues(alpha: 0.1),
         border: Border(
           bottom: BorderSide(
             color: Colors.orange,
@@ -166,7 +166,7 @@ class InfoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final bgColor = backgroundColor ?? Colors.blue.withOpacity(0.1);
+    final bgColor = backgroundColor ?? Colors.blue.withValues(alpha: 0.1);
 
     return Container(
       width: double.infinity,
@@ -178,7 +178,7 @@ class InfoBanner extends StatelessWidget {
         color: bgColor,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(
-          color: Colors.blue.withOpacity(0.3),
+          color: Colors.blue.withValues(alpha: 0.3),
           width: 1,
         ),
       ),

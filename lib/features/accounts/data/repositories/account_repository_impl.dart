@@ -1,94 +1,119 @@
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/accounts/domain/repositories/account_repository.dart';
 import 'package:fintrack/features/accounts/data/datasources/local/account_local_datasource.dart';
 import 'package:fintrack/features/accounts/data/datasources/remote/account_remote_datasource.dart';
+import 'package:fintrack/features/accounts/data/mappers/account_mapper.dart';
 import 'package:fintrack/core/database/isar/collections/account_model.dart';
 import 'package:fintrack/core/services/sync_service.dart';
-import 'package:fintrack/features/accounts/domain/utils/conflict_resolver.dart';
+import 'package:fintrack/features/accounts/data/services/conflict_resolver.dart';
 
 class AccountRepositoryImpl implements AccountRepository {
   final AccountLocalDatasource _localDatasource;
   final AccountRemoteDataSource _remoteDatasource;
   final SyncService _syncService;
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabase;
 
   AccountRepositoryImpl({
     required AccountLocalDatasource localDatasource,
     required AccountRemoteDataSource remoteDatasource,
     required SyncService syncService,
-    required SupabaseClient supabase,
+    SupabaseClient? supabase,
   })  : _localDatasource = localDatasource,
         _remoteDatasource = remoteDatasource,
         _syncService = syncService,
         _supabase = supabase;
 
   @override
-  Stream<List<AccountModel>> watchAccounts() {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.watchAccounts(userId);
+  Stream<List<AccountEntity>> watchAccounts() {
+    final userId = _supabase?.auth.currentUser?.id;
+    return _localDatasource
+        .watchAccounts(userId)
+        .map((models) => models.map(AccountMapper.toEntity).toList());
   }
 
   @override
-  Stream<List<AccountModel>> watchAllAccounts() {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.watchAllAccounts(userId);
+  Stream<List<AccountEntity>> watchAllAccounts() {
+    final userId = _supabase?.auth.currentUser?.id;
+    return _localDatasource
+        .watchAllAccounts(userId)
+        .map((models) => models.map(AccountMapper.toEntity).toList());
   }
 
   @override
-  Stream<List<AccountModel>> watchEverything() {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.watchEverything(userId);
+  Stream<List<AccountEntity>> watchEverything() {
+    final userId = _supabase?.auth.currentUser?.id;
+    return _localDatasource
+        .watchEverything(userId)
+        .map((models) => models.map(AccountMapper.toEntity).toList());
   }
 
   @override
-  Future<List<AccountModel>> getAccounts() async {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.getAccounts(userId);
+  Future<List<AccountEntity>> getAccounts() async {
+    final userId = _supabase?.auth.currentUser?.id;
+    final models = await _localDatasource.getAccounts(userId);
+    return models.map(AccountMapper.toEntity).toList();
   }
 
   @override
-  Future<List<AccountModel>> getAllActiveAccounts() async {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.getAllActiveAccounts(userId);
+  Future<List<AccountEntity>> getAllActiveAccounts() async {
+    final userId = _supabase?.auth.currentUser?.id;
+    final models = await _localDatasource.getAllActiveAccounts(userId);
+    return models.map(AccountMapper.toEntity).toList();
   }
 
   @override
-  Future<List<AccountModel>> getEverything() async {
-    final userId = _supabase.auth.currentUser?.id;
-    return _localDatasource.getEverything(userId);
+  Future<List<AccountEntity>> getEverything() async {
+    final userId = _supabase?.auth.currentUser?.id;
+    final models = await _localDatasource.getEverything(userId);
+    return models.map(AccountMapper.toEntity).toList();
   }
 
   @override
-  Future<AccountModel?> getAccountByUuid(String uuid) {
-    return _localDatasource.getAccountByUuid(uuid);
+  Future<AccountEntity?> getAccountByUuid(String uuid) async {
+    final model = await _localDatasource.getAccountByUuid(uuid);
+    return model != null ? AccountMapper.toEntity(model) : null;
   }
 
   @override
-  Future<void> saveAccount(AccountModel account) async {
+  Future<void> saveAccount(AccountEntity account) async {
     try {
-      final isNew = account.uuid.isEmpty;
-      if (isNew) {
-        account.uuid = const Uuid().v4();
-        account.createdAt = DateTime.now();
+      final existing = account.uuid.isEmpty
+          ? null
+          : await _localDatasource.getAccountByUuid(account.uuid);
+      final isNew = account.uuid.isEmpty || existing == null;
+      final accountUuid = account.uuid.isEmpty ? const Uuid().v4() : account.uuid;
+      final now = DateTime.now();
+
+      final model = AccountMapper.toModel(
+        account.copyWith(
+          uuid: accountUuid,
+          createdAt: existing == null ? now : existing.createdAt,
+          updatedAt: now,
+          userId: _supabase?.auth.currentUser?.id,
+          isSynced: false,
+        ),
+        existingId: existing?.id,
+      );
+
+      if (kDebugMode) {
+        debugPrint('Saving account (UUID: ${model.uuid}, isNew: $isNew)');
       }
-      account.updatedAt = DateTime.now();
-      account.userId = _supabase.auth.currentUser?.id;
-      account.isSynced = false;
 
-      debugPrint('Saving account: ${account.name} (UUID: ${account.uuid}, isNew: $isNew)');
+      await _localDatasource.putAccount(model);
 
-      await _localDatasource.putAccount(account);
-
-      debugPrint('Local save successful. Queueing sync.');
+      if (kDebugMode) {
+        debugPrint('Local save successful. Queueing sync.');
+      }
 
       // ignore: unawaited_futures
       _syncService.queueSync(
         entityType: 'account',
-        entityUuid: account.uuid,
+        entityUuid: model.uuid,
         action: isNew ? 'create' : 'update',
-        payload: account.toJson(),
+        payload: model.toJson(),
       ).catchError((e) {
         debugPrint('Sync queue failed for account: $e');
       });
@@ -160,7 +185,7 @@ class AccountRepositoryImpl implements AccountRepository {
 
   @override
   Future<void> syncAccounts() async {
-    final userId = _supabase.auth.currentUser?.id;
+    final userId = _supabase?.auth.currentUser?.id;
     if (userId == null) return;
 
     final remotePayloads = await _remoteDatasource.fetchAccounts(userId);

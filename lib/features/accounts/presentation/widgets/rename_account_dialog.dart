@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/core/utils/translations.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/accounts/presentation/controllers/account_controller.dart';
 
 class RenameAccountDialog extends ConsumerStatefulWidget {
-  final AccountModel account;
+  final AccountEntity account;
 
   const RenameAccountDialog({
     super.key,

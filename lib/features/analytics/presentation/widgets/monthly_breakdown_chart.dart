@@ -38,7 +38,7 @@ class _MonthlyBreakdownChartState extends State<MonthlyBreakdownChart> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -74,19 +74,22 @@ class _MonthlyBreakdownChartState extends State<MonthlyBreakdownChart> {
               ],
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              height: 200,
-              child: CustomPaint(
-                painter: _MonthlyBarPainter(
-                  breakdown: widget.monthlyBreakdown,
-                  showSavingsOnly: _activeTab == 'savings',
-                  incomeColor: const Color(0xFF10B981),
-                  expenseColor: const Color(0xFFF43F5E),
-                  savingsColor: Colors.blue,
-                  gridColor: theme.colorScheme.outlineVariant.withOpacity(0.4),
-                  textStyle: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
-                    fontSize: 9,
+            Semantics(
+              label: 'Monthly breakdown bar chart for ${widget.monthlyBreakdown.length} months',
+              child: SizedBox(
+                height: 200,
+                child: CustomPaint(
+                  painter: _MonthlyBarPainter(
+                    breakdown: widget.monthlyBreakdown,
+                    showSavingsOnly: _activeTab == 'savings',
+                    incomeColor: const Color(0xFF10B981),
+                    expenseColor: const Color(0xFFF43F5E),
+                    savingsColor: Colors.blue,
+                    gridColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    textStyle: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      fontSize: 9,
+                    ),
                   ),
                 ),
               ),
@@ -183,7 +186,7 @@ class _TabChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final color = isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant;
-    final bgColor = isSelected ? theme.colorScheme.primary.withOpacity(0.12) : Colors.transparent;
+    final bgColor = isSelected ? theme.colorScheme.primary.withValues(alpha: 0.12) : Colors.transparent;
 
     return InkWell(
       onTap: onTap,
@@ -194,7 +197,7 @@ class _TabChip extends StatelessWidget {
           color: bgColor,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withOpacity(0.5),
+            color: isSelected ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
           ),
         ),
         child: Text(

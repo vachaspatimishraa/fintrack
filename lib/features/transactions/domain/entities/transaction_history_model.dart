@@ -32,4 +32,41 @@ class TransactionHistoryModel {
       details: json['details'] as String?,
     );
   }
+
+  TransactionHistoryModel copyWith({
+    String? uuid,
+    String? transactionUuid,
+    String? action,
+    DateTime? timestamp,
+    String? details,
+    bool clearDetails = false,
+  }) {
+    return TransactionHistoryModel(
+      uuid: uuid ?? this.uuid,
+      transactionUuid: transactionUuid ?? this.transactionUuid,
+      action: action ?? this.action,
+      timestamp: timestamp ?? this.timestamp,
+      details: clearDetails ? null : (details ?? this.details),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionHistoryModel &&
+        other.uuid == uuid &&
+        other.transactionUuid == transactionUuid &&
+        other.action == action &&
+        other.timestamp == timestamp &&
+        other.details == details;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        transactionUuid,
+        action,
+        timestamp,
+        details,
+      );
 }

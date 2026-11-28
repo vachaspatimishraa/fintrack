@@ -11,7 +11,6 @@ import 'package:fintrack/features/analytics/presentation/widgets/category_breakd
 import 'package:fintrack/features/analytics/presentation/widgets/financial_score_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/monthly_recommendation_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/skeleton_monthly_report.dart';
-import 'package:fintrack/features/analytics/presentation/widgets/monthly_offline_banner.dart';
 
 class MonthlyReportScreen extends ConsumerStatefulWidget {
   const MonthlyReportScreen({super.key});
@@ -21,8 +20,6 @@ class MonthlyReportScreen extends ConsumerStatefulWidget {
 }
 
 class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
-  bool _offlineMode = false;
-
   void _changeMonth(DateTime current, int offset) {
     final nextMonth = DateTime(current.year, current.month + offset, 1);
     ref.read(selectedMonthProvider.notifier).state = nextMonth;
@@ -55,7 +52,6 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
       ),
       body: Column(
         children: [
-          MonthlyOfflineBanner(isOffline: _offlineMode),
           Expanded(
             child: reportAsync.when(
               data: (report) {
@@ -286,16 +282,6 @@ class _MonthlyReportScreenState extends ConsumerState<MonthlyReportScreen> {
                     ref.invalidate(monthlyReportProvider);
                   },
                   child: const Text('Retry'),
-                ),
-                const SizedBox(width: 16),
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _offlineMode = true;
-                    });
-                    ref.invalidate(monthlyReportProvider);
-                  },
-                  child: const Text('Continue Offline'),
                 ),
               ],
             ),

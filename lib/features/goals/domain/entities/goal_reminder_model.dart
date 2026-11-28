@@ -36,4 +36,28 @@ class GoalReminderModel {
       isEnabled: isEnabled ?? this.isEnabled,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is GoalReminderModel &&
+        other.uuid == uuid &&
+        other.goalId == goalId &&
+        other.title == title &&
+        other.message == message &&
+        other.scheduledDate == scheduledDate &&
+        other.repeatInterval == repeatInterval &&
+        other.isEnabled == isEnabled;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        goalId,
+        title,
+        message,
+        scheduledDate,
+        repeatInterval,
+        isEnabled,
+      );
 }

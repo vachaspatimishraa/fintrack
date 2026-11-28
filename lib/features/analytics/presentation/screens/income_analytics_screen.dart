@@ -10,6 +10,7 @@ import 'package:fintrack/features/analytics/presentation/widgets/income_statisti
 import 'package:fintrack/features/analytics/presentation/widgets/income_trend_chart.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/skeleton_loaders.dart';
 import 'package:fintrack/features/analytics/providers/income_provider.dart';
+import 'package:fintrack/features/transactions/presentation/screens/add_edit_transaction_screen.dart';
 
 class IncomeAnalyticsScreen extends ConsumerWidget {
   const IncomeAnalyticsScreen({super.key});
@@ -340,7 +341,12 @@ class IncomeAnalyticsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
-                // TODO: Navigate to add income screen
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AddEditTransactionScreen(initialType: 'income'),
+                  ),
+                );
               },
               icon: const Icon(Icons.add),
               label: const Text('Add Income'),

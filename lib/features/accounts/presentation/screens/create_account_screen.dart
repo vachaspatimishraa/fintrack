@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fintrack/core/constants/routes.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/core/utils/translations.dart';
 import 'package:fintrack/features/settings/domain/entities/currency_entity.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 import 'package:fintrack/features/accounts/presentation/controllers/account_controller.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class CreateAccountScreen extends ConsumerStatefulWidget {
-  final AccountModel? account;
+  final AccountEntity? account;
 
   const CreateAccountScreen({super.key, this.account});
 
@@ -59,7 +60,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     _type = acc?.type ?? 'Cash';
     _balance = acc?.balance ?? 0.0;
     _icon = acc?.icon ?? 'wallet';
-    _colorValue = acc?.colorValue ?? Colors.indigo.value;
+    _colorValue = acc?.colorValue ?? Colors.indigo.toARGB32();
     _notes = acc?.notes;
   }
 
@@ -79,11 +80,13 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
         title: Text(isEditing ? context.translate('edit_account') : 'Create Wallet'),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24.0),
+        child: AdaptiveCenteredBody(
+          maxWidth: 720,
+          child: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24.0),
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -207,9 +210,9 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: _colors.map((color) {
-                          final isSelected = _colorValue == color.value;
+                          final isSelected = _colorValue == color.toARGB32();
                           return GestureDetector(
-                            onTap: () => setState(() => _colorValue = color.value),
+                            onTap: () => setState(() => _colorValue = color.toARGB32()),
                             child: CircleAvatar(
                               radius: 20,
                               backgroundColor: color,
@@ -236,6 +239,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
                 child: FilledButton(
                   onPressed: () => _save(controller),
                   style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     backgroundColor: Color(_colorValue),
                     shape: RoundedRectangleBorder(
@@ -251,6 +255,7 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
             ),
           ],
         ),
+        ),
       ),
     );
   }
@@ -259,7 +264,8 @@ class _CreateAccountScreenState extends ConsumerState<CreateAccountScreen> {
     if (!_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
 
-    final account = widget.account ?? AccountModel();
+    final now = DateTime.now();
+    final account = widget.account ?? AccountEntity(createdAt: now, updatedAt: now);
     try {
       await controller.saveAccount(
         account: account,

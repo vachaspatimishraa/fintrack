@@ -4,9 +4,9 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:fintrack/core/router/app_router.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
-import 'package:fintrack/features/settings/domain/services/theme_service.dart';
-import 'package:fintrack/features/settings/domain/services/dynamic_color_service.dart';
-import 'package:fintrack/features/settings/domain/services/localization_service.dart';
+import 'package:fintrack/core/theme/theme_service.dart';
+import 'package:fintrack/core/theme/dynamic_color_service.dart';
+import 'package:fintrack/core/utils/localization_service.dart';
 import 'package:fintrack/core/database/isar_initialization_service.dart';
 import 'package:fintrack/core/config/supabase_config_service.dart';
 import 'package:fintrack/core/services/app_initializer.dart';
@@ -14,6 +14,9 @@ import 'package:fintrack/core/services/app_initializer.dart';
 import 'package:fintrack/features/settings/presentation/widgets/authentication_guard.dart';
 import 'package:fintrack/features/splash/providers/initialization_provider.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
+import 'package:fintrack/features/home_widgets/providers/home_widget_provider.dart';
+export 'package:fintrack/features/home_widgets/data/services/widget_background_entrypoint.dart'
+    show widgetBackgroundEntrypoint;
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -34,11 +37,38 @@ void main() async {
   );
 }
 
-class FinTrackApp extends ConsumerWidget {
+class FinTrackApp extends ConsumerStatefulWidget {
   const FinTrackApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<FinTrackApp> createState() => _FinTrackAppState();
+}
+
+class _FinTrackAppState extends ConsumerState<FinTrackApp> {
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(() {
+      ref.read(homeWidgetRepositoryProvider).flushPendingWidgetTransactions();
+    });
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        ref.read(homeWidgetRepositoryProvider).flushPendingWidgetTransactions();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.watch(homeWidgetSyncCoordinatorProvider);
     final router = ref.watch(routerProvider);
     final themeMode = ref.watch(themeModeProvider);
     final settingsAsync = ref.watch(settingsProvider);

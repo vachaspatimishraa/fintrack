@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/health_breakdown_card.dart';
-import 'package:fintrack/features/analytics/presentation/widgets/health_offline_banner.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/health_score_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/health_trend_chart.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/recommendation_card.dart';
@@ -17,8 +16,6 @@ class FinancialHealthScreen extends ConsumerStatefulWidget {
 }
 
 class _FinancialHealthScreenState extends ConsumerState<FinancialHealthScreen> {
-  bool _offlineMode = false;
-
   @override
   Widget build(BuildContext context) {
     final healthAsync = ref.watch(financialHealthProvider);
@@ -37,7 +34,6 @@ class _FinancialHealthScreenState extends ConsumerState<FinancialHealthScreen> {
       ),
       body: Column(
         children: [
-          HealthOfflineBanner(isOffline: _offlineMode),
           Expanded(
             child: healthAsync.when(
               data: (report) {
@@ -210,16 +206,6 @@ class _FinancialHealthScreenState extends ConsumerState<FinancialHealthScreen> {
                     ref.invalidate(financialHealthProvider);
                   },
                   child: const Text('Retry'),
-                ),
-                const SizedBox(width: 16),
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _offlineMode = true;
-                    });
-                    ref.invalidate(financialHealthProvider);
-                  },
-                  child: const Text('Continue Offline'),
                 ),
               ],
             ),

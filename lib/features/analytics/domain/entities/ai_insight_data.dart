@@ -1,3 +1,5 @@
+import 'package:fintrack/core/utils/collection_equality.dart';
+
 class AIInsight {
   final String id;
   final String title;
@@ -24,23 +26,60 @@ class AIInsight {
   });
 
   AIInsight copyWith({
+    String? id,
+    String? title,
+    String? description,
+    String? category,
+    String? severity,
+    double? confidence,
+    DateTime? generatedAt,
     bool? dismissed,
     bool? pinned,
     bool? viewed,
   }) {
     return AIInsight(
-      id: id,
-      title: title,
-      description: description,
-      category: category,
-      severity: severity,
-      confidence: confidence,
-      generatedAt: generatedAt,
+      id: id ?? this.id,
+      title: title ?? this.title,
+      description: description ?? this.description,
+      category: category ?? this.category,
+      severity: severity ?? this.severity,
+      confidence: confidence ?? this.confidence,
+      generatedAt: generatedAt ?? this.generatedAt,
       dismissed: dismissed ?? this.dismissed,
       pinned: pinned ?? this.pinned,
       viewed: viewed ?? this.viewed,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AIInsight &&
+        other.id == id &&
+        other.title == title &&
+        other.description == description &&
+        other.category == category &&
+        other.severity == severity &&
+        other.confidence == confidence &&
+        other.generatedAt == generatedAt &&
+        other.dismissed == dismissed &&
+        other.pinned == pinned &&
+        other.viewed == viewed;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        title,
+        description,
+        category,
+        severity,
+        confidence,
+        generatedAt,
+        dismissed,
+        pinned,
+        viewed,
+      );
 }
 
 class AIForecast {
@@ -62,6 +101,38 @@ class AIForecast {
         budgetCompletionRate: 0.0,
         projectedCashFlow: 0.0,
       );
+
+  AIForecast copyWith({
+    double? remainingMonthExpenses,
+    double? expectedSavings,
+    double? budgetCompletionRate,
+    double? projectedCashFlow,
+  }) {
+    return AIForecast(
+      remainingMonthExpenses: remainingMonthExpenses ?? this.remainingMonthExpenses,
+      expectedSavings: expectedSavings ?? this.expectedSavings,
+      budgetCompletionRate: budgetCompletionRate ?? this.budgetCompletionRate,
+      projectedCashFlow: projectedCashFlow ?? this.projectedCashFlow,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AIForecast &&
+        other.remainingMonthExpenses == remainingMonthExpenses &&
+        other.expectedSavings == expectedSavings &&
+        other.budgetCompletionRate == budgetCompletionRate &&
+        other.projectedCashFlow == projectedCashFlow;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        remainingMonthExpenses,
+        expectedSavings,
+        budgetCompletionRate,
+        projectedCashFlow,
+      );
 }
 
 class AISpendingPattern {
@@ -78,6 +149,36 @@ class AISpendingPattern {
     required this.averageAmount,
     required this.category,
   });
+
+  AISpendingPattern copyWith({
+    String? name,
+    String? description,
+    String? frequency,
+    double? averageAmount,
+    String? category,
+  }) {
+    return AISpendingPattern(
+      name: name ?? this.name,
+      description: description ?? this.description,
+      frequency: frequency ?? this.frequency,
+      averageAmount: averageAmount ?? this.averageAmount,
+      category: category ?? this.category,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AISpendingPattern &&
+        other.name == name &&
+        other.description == description &&
+        other.frequency == frequency &&
+        other.averageAmount == averageAmount &&
+        other.category == category;
+  }
+
+  @override
+  int get hashCode => Object.hash(name, description, frequency, averageAmount, category);
 }
 
 class AIInsightsReport {
@@ -98,5 +199,37 @@ class AIInsightsReport {
         forecast: AIForecast.zero(),
         detectedPatterns: const [],
         isEmpty: true,
+      );
+
+  AIInsightsReport copyWith({
+    List<AIInsight>? currentInsights,
+    AIForecast? forecast,
+    List<AISpendingPattern>? detectedPatterns,
+    bool? isEmpty,
+  }) {
+    return AIInsightsReport(
+      currentInsights: currentInsights ?? this.currentInsights,
+      forecast: forecast ?? this.forecast,
+      detectedPatterns: detectedPatterns ?? this.detectedPatterns,
+      isEmpty: isEmpty ?? this.isEmpty,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AIInsightsReport &&
+        listEquals(other.currentInsights, currentInsights) &&
+        other.forecast == forecast &&
+        listEquals(other.detectedPatterns, detectedPatterns) &&
+        other.isEmpty == isEmpty;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(currentInsights),
+        forecast,
+        Object.hashAll(detectedPatterns),
+        isEmpty,
       );
 }

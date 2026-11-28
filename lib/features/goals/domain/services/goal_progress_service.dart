@@ -1,26 +1,13 @@
 import 'package:fintrack/features/goals/domain/entities/goal_progress_model.dart';
 import 'package:fintrack/features/goals/domain/repositories/goal_repository.dart';
+import 'package:fintrack/features/goals/domain/services/goal_engine.dart';
 
 class GoalProgressService {
-  final GoalRepository _repository;
+  final GoalEngine _engine;
 
-  GoalProgressService(this._repository);
+  GoalProgressService(GoalRepository repository)
+      : _engine = DeterministicGoalEngine(repository);
 
-  Future<GoalProgressModel> calculate(String goalId) async {
-    final goal = await _repository.loadGoal(goalId);
-    if (goal == null) throw Exception('Goal not found');
-
-    final milestones = await _repository.loadMilestones(goalId);
-    final completedMilestones = milestones.where((m) => m.isCompleted).length;
-
-    return GoalProgressModel(
-      goalId: goalId,
-      percentage: goal.progress,
-      currentAmount: goal.currentAmount,
-      targetAmount: goal.targetAmount,
-      remainingAmount: goal.targetAmount - goal.currentAmount,
-      completedMilestones: completedMilestones,
-      totalMilestones: milestones.length,
-    );
-  }
+  Future<GoalProgressModel> calculate(String goalId) =>
+      _engine.calculateProgress(goalId);
 }

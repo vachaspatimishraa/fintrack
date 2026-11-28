@@ -49,7 +49,7 @@ class ExpenseHealthCard extends ConsumerWidget {
                   height: 80,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: statusColor.withOpacity(0.1),
+                    color: statusColor.withValues(alpha: 0.1),
                     border: Border.all(
                       color: statusColor,
                       width: 3,

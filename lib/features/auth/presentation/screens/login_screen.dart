@@ -14,8 +14,13 @@ class LoginScreen extends ConsumerWidget {
       if (next.errorMessage != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(next.errorMessage!),
+            content: Text(
+              next.errorMessage!,
+              style: const TextStyle(color: Colors.white),
+            ),
             backgroundColor: Colors.red.shade800,
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 8),
           ),
         );
       }

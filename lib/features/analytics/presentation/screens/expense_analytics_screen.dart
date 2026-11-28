@@ -11,6 +11,7 @@ import 'package:fintrack/features/analytics/presentation/widgets/expense_top_mer
 import 'package:fintrack/features/analytics/presentation/widgets/expense_trend_chart.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/skeleton_loaders.dart';
 import 'package:fintrack/features/analytics/providers/expense_provider.dart';
+import 'package:fintrack/features/transactions/presentation/screens/add_edit_transaction_screen.dart';
 
 class ExpenseAnalyticsScreen extends ConsumerWidget {
   const ExpenseAnalyticsScreen({super.key});
@@ -349,7 +350,12 @@ class ExpenseAnalyticsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             ElevatedButton.icon(
               onPressed: () {
-                // TODO: Navigate to add expense screen
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AddEditTransactionScreen(initialType: 'expense'),
+                  ),
+                );
               },
               icon: const Icon(Icons.add),
               label: const Text('Add Expense'),

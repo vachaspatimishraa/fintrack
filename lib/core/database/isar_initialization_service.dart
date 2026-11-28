@@ -10,6 +10,7 @@ import 'package:fintrack/core/database/isar/collections/budget_recommendation_mo
 import 'package:fintrack/core/database/isar/collections/settings_model.dart';
 import 'package:fintrack/core/database/isar/collections/backup_history_model.dart';
 import 'package:fintrack/core/database/isar/collections/goal_model.dart';
+import 'package:fintrack/core/database/isar/collections/report_history_collection.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -54,6 +55,7 @@ class IsarInitializationService {
         MilestoneModelSchema,
         ContributionModelSchema,
         GoalHistoryModelSchema,
+        ReportHistoryCollectionSchema,
       ],
       directory: path ?? '',
     );

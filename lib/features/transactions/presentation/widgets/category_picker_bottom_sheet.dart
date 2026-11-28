@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fintrack/core/database/isar/collections/category_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/category_entity.dart';
 import 'package:fintrack/core/utils/category_emoji_helper.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/category_controller.dart';
 import 'package:fintrack/features/transactions/providers/transaction_provider.dart';
@@ -82,7 +82,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
   }
 
   /// The primary 3-column Grid View matching the user's screenshot
-  Widget _buildGridPickerView(List<CategoryModel> categories) {
+  Widget _buildGridPickerView(List<CategoryEntity> categories) {
     final theme = Theme.of(context);
     final displayCategories = _searchQuery.isEmpty
         ? categories
@@ -182,7 +182,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
   }
 
   /// Builds a 3-column table-like grid with subtle borders between columns and rows
-  Widget _buildCustomBorderedGrid(List<CategoryModel> categories) {
+  Widget _buildCustomBorderedGrid(List<CategoryEntity> categories) {
     const int crossAxisCount = 3;
     final Color borderColor = Theme.of(context).colorScheme.outlineVariant;
 
@@ -203,7 +203,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
     );
   }
 
-  List<TableRow> _buildTableRows(List<CategoryModel> categories, int count) {
+  List<TableRow> _buildTableRows(List<CategoryEntity> categories, int count) {
     final List<TableRow> rows = [];
     final int rowCount = (categories.length / count).ceil();
 
@@ -225,7 +225,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
     return rows;
   }
 
-  Widget _buildGridCell(CategoryModel cat) {
+  Widget _buildGridCell(CategoryEntity cat) {
     final theme = Theme.of(context);
     final isSelected = widget.selectedCategory.toLowerCase() == cat.name.toLowerCase();
     final emoji = CategoryEmojiHelper.getEmoji(cat.icon, cat.name);
@@ -272,7 +272,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
   }
 
   /// Manage / Edit Mode view allowing Drag & Drop reordering, category deletion, and category addition
-  Widget _buildManageCategoriesView(List<CategoryModel> categories) {
+  Widget _buildManageCategoriesView(List<CategoryEntity> categories) {
     final theme = Theme.of(context);
     return Container(
       decoration: BoxDecoration(
@@ -356,11 +356,8 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
                   : ReorderableListView.builder(
                       shrinkWrap: true,
                       itemCount: categories.length,
-                      onReorder: (oldIndex, newIndex) {
+                      onReorderItem: (oldIndex, newIndex) {
                         setState(() {
-                          if (newIndex > oldIndex) {
-                            newIndex -= 1;
-                          }
                           final item = categories.removeAt(oldIndex);
                           categories.insert(newIndex, item);
                         });
@@ -459,7 +456,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
   }
 
   /// Confirms category deletion
-  void _confirmDeleteCategory(CategoryModel cat) {
+  void _confirmDeleteCategory(CategoryEntity cat) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -486,7 +483,7 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
   }
 
   /// Dialog to add a new category or edit an existing category with custom emoji picker
-  void _showAddOrEditCategoryDialog({CategoryModel? categoryToEdit}) {
+  void _showAddOrEditCategoryDialog({CategoryEntity? categoryToEdit}) {
     final isEditing = categoryToEdit != null;
     final nameController = TextEditingController(text: isEditing ? categoryToEdit.name : '');
     String selectedEmoji = isEditing
@@ -723,25 +720,23 @@ class _CategoryPickerBottomSheetState extends ConsumerState<CategoryPickerBottom
                         if (name.isEmpty) return;
 
                         if (isEditing) {
-                          categoryToEdit.name = name;
-                          categoryToEdit.icon = selectedEmoji;
-                          categoryToEdit.updatedAt = DateTime.now();
-                          await ref.read(categoryControllerProvider).saveCategory(categoryToEdit);
+                          final updated = categoryToEdit.copyWith(
+                            name: name,
+                            icon: selectedEmoji,
+                            updatedAt: DateTime.now(),
+                          );
+                          await ref.read(categoryControllerProvider).saveCategory(updated);
                         } else {
-                          final newCat = CategoryModel()
-                            ..uuid = ''
-                            ..userId = ''
-                            ..name = name
-                            ..type = widget.type
-                            ..icon = selectedEmoji
-                            ..color = '#2196F3'
-                            ..order = 0 // Placed at beginning for user convenience
-                            ..isDefault = false
-                            ..isDeleted = false
-                            ..isSynced = false
-                            ..createdAt = DateTime.now()
-                            ..updatedAt = DateTime.now()
-                            ..syncVersion = 1;
+                          final now = DateTime.now();
+                          final newCat = CategoryEntity(
+                            name: name,
+                            type: widget.type,
+                            icon: selectedEmoji,
+                            color: '#2196F3',
+                            order: 0, // Placed at beginning for user convenience
+                            createdAt: now,
+                            updatedAt: now,
+                          );
 
                           await ref.read(categoryControllerProvider).saveCategory(newCat);
                         }

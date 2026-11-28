@@ -1,12 +1,12 @@
-import 'package:fintrack/core/database/isar/collections/category_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/category_entity.dart';
 
 abstract class CategoryRepository {
-  Stream<List<CategoryModel>> watchCategories();
-  Future<List<CategoryModel>> getCategories();
-  Future<CategoryModel?> getCategoryByUuid(String uuid);
-  Future<void> saveCategory(CategoryModel category);
+  Stream<List<CategoryEntity>> watchCategories();
+  Future<List<CategoryEntity>> getCategories();
+  Future<CategoryEntity?> getCategoryByUuid(String uuid);
+  Future<void> saveCategory(CategoryEntity category);
   Future<void> deleteCategory(String uuid);
-  Future<void> reorderCategories(List<CategoryModel> categories);
-  Future<List<CategoryModel>> getRecentCategories(int limit);
+  Future<void> reorderCategories(List<CategoryEntity> categories);
+  Future<List<CategoryEntity>> getRecentCategories(int limit);
   Future<void> seedDefaultCategories();
 }

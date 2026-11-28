@@ -1,19 +1,22 @@
 import 'dart:async';
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
+import 'package:fintrack/features/budget/providers/budget_provider.dart';
 import 'package:fintrack/features/transactions/providers/transaction_provider.dart';
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:fintrack/features/home/domain/models/dashboard_model.dart';
 import 'package:fintrack/features/home/domain/models/home_state.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 
 class HomeStateNotifier extends StateNotifier<HomeState> {
   final Ref _ref;
   ProviderSubscription? _transactionsSubscription;
-  StreamSubscription? _accountsSubscription;
-  StreamSubscription? _syncSubscription;
+  ProviderSubscription? _accountsSubscription;
+  ProviderSubscription? _syncSubscription;
+  ProviderSubscription? _authSubscription;
 
   HomeStateNotifier(this._ref) : super(const HomeState(isLoading: true)) {
     _init();
@@ -23,14 +26,12 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
 
   void _scheduleLoadDashboardData() {
     _debounceTimer?.cancel();
-    _debounceTimer = Timer(const Duration(milliseconds: 35), () {
-      _loadDashboardData();
-    });
+    _debounceTimer = Timer(const Duration(milliseconds: 35), _loadDashboardData);
   }
 
   void _init() {
     // Listen to changes in the current account selection
-    _ref.listen<AccountModel?>(currentAccountModelProvider, (previous, next) {
+    _ref.listen<AccountEntity?>(currentAccountModelProvider, (previous, next) {
       _loadDashboardData();
     }, fireImmediately: true);
 
@@ -43,19 +44,39 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
     );
 
     // Listen to accounts stream to update dashboard if account balance changes
-    final accountsStream = _ref.read(allAccountsStreamProvider.stream);
-    _accountsSubscription = accountsStream.listen((_) {
-      _scheduleLoadDashboardData();
-    });
+    _accountsSubscription = _ref.listen<AsyncValue<List<AccountEntity>>>(
+      allAccountsStreamProvider,
+      (previous, next) {
+        _scheduleLoadDashboardData();
+      },
+    );
 
-    // Listen to sync progress status
-    final syncStateStream = _ref.read(syncStatusProvider.notifier).stream;
-    _syncSubscription = syncStateStream.listen((_) {
-      _updateSyncStatus();
-    });
+    // Listen to sync progress status and refresh dashboard when cloud sync completes
+    _syncSubscription = _ref.listen<SyncState>(
+      syncStatusProvider,
+      (previous, next) {
+        _updateSyncStatus();
+        if (previous?.isSyncing == true && !next.isSyncing) {
+          _ref.invalidate(budgetDashboardProvider);
+          _scheduleLoadDashboardData();
+        }
+      },
+    );
+
+    // Reload dashboard and budgets seamlessly on auth login/logout
+    _authSubscription = _ref.listen<AuthState>(
+      authProvider,
+      (previous, next) {
+        if (previous?.status != next.status ||
+            previous?.user?.id != next.user?.id) {
+          _ref.invalidate(budgetDashboardProvider);
+          _scheduleLoadDashboardData();
+        }
+      },
+    );
   }
 
-  void setDateRange(DateTimeRange? range) {
+  void setDateRange(DateRange? range) {
     state = state.copyWith(selectedDateRange: range, clearDateRange: range == null);
     _loadDashboardData();
   }
@@ -68,6 +89,10 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
   void setCategoryFilter(String? category) {
     state = state.copyWith(selectedCategoryFilter: category, clearCategoryFilter: category == null);
     _loadDashboardData();
+  }
+
+  void clearError() {
+    state = state.copyWith(clearError: true);
   }
 
   Future<void> _loadDashboardData() async {
@@ -96,7 +121,7 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
 
       // Calculate totals for the selected period
       final now = DateTime.now();
-      final DateTimeRange activeRange = state.selectedDateRange ?? _getDefaultRangeForFilter(now);
+      final DateRange activeRange = state.selectedDateRange ?? _getDefaultRangeForFilter(now);
 
       double incomeSum = 0.0;
       double expenseSum = 0.0;
@@ -197,9 +222,9 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
   }
 
   HomeSyncStatus _getCurrentHomeSyncStatus() {
-    final connectivity = _ref.read(connectivityServiceProvider);
-    if (!connectivity.isConnected) {
-      return HomeSyncStatus.offline;
+    final authState = _ref.read(authProvider);
+    if (authState.status != AuthStatus.authenticated) {
+      return HomeSyncStatus.synced;
     }
     final syncState = _ref.read(syncStatusProvider);
     if (syncState.isSyncing) {
@@ -211,16 +236,16 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
     return HomeSyncStatus.synced;
   }
 
-  DateTimeRange _getDefaultRangeForFilter(DateTime now) {
+  DateRange _getDefaultRangeForFilter(DateTime now) {
     // Default to Month range (from start of current month to end of current month)
     final start = DateTime(now.year, now.month, 1);
     final nextMonth = now.month == 12 ? 1 : now.month + 1;
     final nextMonthYear = now.month == 12 ? now.year + 1 : now.year;
     final end = DateTime(nextMonthYear, nextMonth, 1).subtract(const Duration(milliseconds: 1));
-    return DateTimeRange(start: start, end: end);
+    return DateRange(start: start, end: end);
   }
 
-  DateTimeRange getRangeForPeriod(String period) {
+  DateRange getRangeForPeriod(String period) {
     final now = DateTime.now();
     DateTime start;
     DateTime end;
@@ -257,7 +282,7 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
         return _getDefaultRangeForFilter(now);
     }
 
-    return DateTimeRange(start: start, end: end);
+    return DateRange(start: start, end: end);
   }
 
   Future<void> refreshDashboard() async {
@@ -273,8 +298,9 @@ class HomeStateNotifier extends StateNotifier<HomeState> {
   void dispose() {
     _debounceTimer?.cancel();
     _transactionsSubscription?.close();
-    _accountsSubscription?.cancel();
-    _syncSubscription?.cancel();
+    _accountsSubscription?.close();
+    _syncSubscription?.close();
+    _authSubscription?.close();
     super.dispose();
   }
 }

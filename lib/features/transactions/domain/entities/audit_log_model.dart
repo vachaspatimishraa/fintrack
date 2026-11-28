@@ -40,4 +40,64 @@ class AuditLog {
       'failureCode': failureCode,
     };
   }
+
+  AuditLog copyWith({
+    String? id,
+    String? entityId,
+    String? entityType,
+    String? action,
+    String? actorId,
+    DateTime? timestamp,
+    String? deviceId,
+    String? appVersion,
+    String? platform,
+    bool? success,
+    String? failureCode,
+  }) {
+    return AuditLog(
+      id: id ?? this.id,
+      entityId: entityId ?? this.entityId,
+      entityType: entityType ?? this.entityType,
+      action: action ?? this.action,
+      actorId: actorId ?? this.actorId,
+      timestamp: timestamp ?? this.timestamp,
+      deviceId: deviceId ?? this.deviceId,
+      appVersion: appVersion ?? this.appVersion,
+      platform: platform ?? this.platform,
+      success: success ?? this.success,
+      failureCode: failureCode ?? this.failureCode,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is AuditLog &&
+        other.id == id &&
+        other.entityId == entityId &&
+        other.entityType == entityType &&
+        other.action == action &&
+        other.actorId == actorId &&
+        other.timestamp == timestamp &&
+        other.deviceId == deviceId &&
+        other.appVersion == appVersion &&
+        other.platform == platform &&
+        other.success == success &&
+        other.failureCode == failureCode;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        id,
+        entityId,
+        entityType,
+        action,
+        actorId,
+        timestamp,
+        deviceId,
+        appVersion,
+        platform,
+        success,
+        failureCode,
+      );
 }

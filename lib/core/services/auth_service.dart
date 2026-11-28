@@ -3,14 +3,15 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:fintrack/core/config/env.dart';
 
 class AuthService {
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabase;
   bool _googleSignInInitialized = false;
 
-  AuthService({required SupabaseClient supabase}) : _supabase = supabase;
+  AuthService({SupabaseClient? supabase}) : _supabase = supabase;
 
-  User? get currentUser => _supabase.auth.currentUser;
-  Session? get currentSession => _supabase.auth.currentSession;
-  Stream<AuthState> get authStateChanges => _supabase.auth.onAuthStateChange;
+  User? get currentUser => _supabase?.auth.currentUser;
+  Session? get currentSession => _supabase?.auth.currentSession;
+  Stream<AuthState> get authStateChanges =>
+      _supabase?.auth.onAuthStateChange ?? const Stream.empty();
 
   Future<void> _ensureGoogleSignInInitialized() async {
     if (!_googleSignInInitialized) {
@@ -28,6 +29,10 @@ class AuthService {
   }
 
   Future<void> signInWithGoogle() async {
+    final supabase = _supabase;
+    if (supabase == null) {
+      throw Exception('Cloud authentication is not configured for this build.');
+    }
     await _ensureGoogleSignInInitialized();
     
     final googleUser = await GoogleSignIn.instance.authenticate();
@@ -39,14 +44,14 @@ class AuthService {
       throw Exception('No ID Token found.');
     }
 
-    await _supabase.auth.signInWithIdToken(
+    await supabase.auth.signInWithIdToken(
       provider: OAuthProvider.google,
       idToken: idToken,
     );
   }
 
   Future<void> signOut() async {
-    await _supabase.auth.signOut();
+    await _supabase?.auth.signOut();
     try {
       await _ensureGoogleSignInInitialized();
       await GoogleSignIn.instance.signOut();

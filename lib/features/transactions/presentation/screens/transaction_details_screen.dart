@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/core/constants/colors.dart';
 import 'package:fintrack/core/utils/category_emoji_helper.dart';
 import 'package:fintrack/core/utils/formatter.dart';
@@ -179,7 +179,7 @@ class TransactionDetailsScreen extends ConsumerWidget {
         '${context.translate('payment_method')}: ${transaction.paymentMethod}\n'
         '${context.translate('date')}: ${AppFormatter.formatDate(transaction.date)}\n'
         '${context.translate('notes')}: ${transaction.description}';
-    Share.share(text);
+    SharePlus.instance.share(ShareParams(text: text));
   }
 
   @override
@@ -272,7 +272,11 @@ class TransactionDetailsScreen extends ConsumerWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          tx.title.isNotEmpty ? tx.title : 'UPI',
+                          tx.title.isNotEmpty
+                              ? tx.title
+                              : (tx.description.isNotEmpty
+                                  ? tx.description
+                                  : (tx.category.isNotEmpty ? tx.category : 'UPI')),
                           style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                                 fontWeight: FontWeight.bold,
                                 color: Theme.of(context).colorScheme.onSurface,
@@ -536,7 +540,8 @@ class TransactionDetailsScreen extends ConsumerWidget {
     );
   }
 
-  AccountModel widgetPlaceholderAccount() {
-    return AccountModel()..name = 'Unknown Wallet';
+  AccountEntity widgetPlaceholderAccount() {
+    final now = DateTime.now();
+    return AccountEntity(name: 'Unknown Wallet', createdAt: now, updatedAt: now);
   }
 }

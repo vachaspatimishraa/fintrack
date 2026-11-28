@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fintrack/core/utils/collection_equality.dart';
 
 enum TransactionEventType {
   transactionCreated,
@@ -22,6 +23,30 @@ class TransactionEvent {
     required this.transactionUuid,
     this.payload = const {},
   });
+
+  TransactionEvent copyWith({
+    TransactionEventType? type,
+    String? transactionUuid,
+    Map<String, dynamic>? payload,
+  }) {
+    return TransactionEvent(
+      type: type ?? this.type,
+      transactionUuid: transactionUuid ?? this.transactionUuid,
+      payload: payload ?? this.payload,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionEvent &&
+        other.type == type &&
+        other.transactionUuid == transactionUuid &&
+        mapEquals(other.payload, payload);
+  }
+
+  @override
+  int get hashCode => Object.hash(type, transactionUuid, mapHashCode(payload));
 }
 
 class TransactionEventBus {

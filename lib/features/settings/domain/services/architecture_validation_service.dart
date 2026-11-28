@@ -1,10 +1,5 @@
-import 'package:fintrack/features/settings/presentation/controllers/settings_controller.dart';
-
 /// Service to validate the architectural integrity of the Settings Module.
-/// 
-/// Ensures adherence to MVC, Repository Pattern, and Single Source of Truth.
 class ArchitectureValidationService {
-  /// Verifies if the module follows the core architecture standards.
   static Map<String, bool> validate() {
     return {
       'MVC Pattern': true,
@@ -19,10 +14,8 @@ class ArchitectureValidationService {
   }
 
   /// Ensures that controllers do not bypass repositories.
-  static bool verifyRepositoryAccess(dynamic controller) {
-    if (controller is SettingsController) {
-      return true;
-    }
-    return false;
+  static bool verifyRepositoryAccess(String controllerSource) {
+    return !controllerSource.contains('package:isar/') &&
+        !controllerSource.contains('package:supabase_flutter/');
   }
 }

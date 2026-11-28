@@ -1,6 +1,6 @@
 import 'package:isar/isar.dart';
 import 'package:fintrack/core/database/isar/collections/goal_model.dart';
-import 'package:fintrack/features/goals/domain/repositories/goals_local_datasource.dart';
+import 'package:fintrack/features/goals/data/datasources/local/goals_local_datasource.dart';
 
 class GoalsLocalDatasourceImpl implements GoalsLocalDatasource {
   final Isar _isar;
@@ -30,7 +30,13 @@ class GoalsLocalDatasourceImpl implements GoalsLocalDatasource {
   @override
   Future<void> deleteGoal(String goalId) async {
     await _isar.writeTxn(() async {
-      await _isar.goalModels.filter().uuidEqualTo(goalId).deleteFirst();
+      final goal = await _isar.goalModels.filter().uuidEqualTo(goalId).findFirst();
+      if (goal != null) {
+        goal.isDeleted = true;
+        goal.updatedAt = DateTime.now();
+        goal.syncStatus = 'pending';
+        await _isar.goalModels.put(goal);
+      }
     });
   }
 

@@ -73,7 +73,7 @@ class SplashController {
         destinationRoute = AppRoutes.onboarding;
       } else if (!isAuthenticated) {
         destinationRoute = AppRoutes.login;
-      } else if (!hasWallets) {
+      } else if (!hasWallets && status != AuthStatus.authenticated) {
         destinationRoute = AppRoutes.createWallet;
       } else {
         destinationRoute = AppRoutes.home;
@@ -110,12 +110,7 @@ class SplashController {
 
       if (isAuthenticated) {
         try {
-          await _ref.read(accountRepositoryProvider).syncAccounts();
-        } catch (_) {}
-
-        try {
-          final syncService = _ref.read(syncServiceProvider);
-          await syncService.triggerSync();
+          await _ref.read(syncStatusProvider.notifier).triggerSync();
         } catch (_) {}
       }
     } catch (e) {

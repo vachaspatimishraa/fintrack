@@ -13,6 +13,36 @@ class CurrencyEntity {
     required this.locale,
   });
 
+  CurrencyEntity copyWith({
+    String? code,
+    String? name,
+    String? symbol,
+    int? decimalDigits,
+    String? locale,
+  }) {
+    return CurrencyEntity(
+      code: code ?? this.code,
+      name: name ?? this.name,
+      symbol: symbol ?? this.symbol,
+      decimalDigits: decimalDigits ?? this.decimalDigits,
+      locale: locale ?? this.locale,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CurrencyEntity &&
+        other.code == code &&
+        other.name == name &&
+        other.symbol == symbol &&
+        other.decimalDigits == decimalDigits &&
+        other.locale == locale;
+  }
+
+  @override
+  int get hashCode => Object.hash(code, name, symbol, decimalDigits, locale);
+
   static const List<CurrencyEntity> supportedCurrencies = [
     CurrencyEntity(code: 'INR', name: 'Indian Rupee', symbol: '\u20B9', locale: 'en_IN'),
     CurrencyEntity(code: 'USD', name: 'US Dollar', symbol: r'$', locale: 'en_US'),

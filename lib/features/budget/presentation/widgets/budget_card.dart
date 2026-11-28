@@ -64,7 +64,7 @@ class BudgetCard extends StatelessWidget {
                 value: progress > 1.0 ? 1.0 : progress,
                 minHeight: 8,
                 borderRadius: BorderRadius.circular(4),
-                backgroundColor: color.withOpacity(0.1),
+                backgroundColor: color.withValues(alpha: 0.1),
                 valueColor: AlwaysStoppedAnimation<Color>(color),
               ),
               const SizedBox(height: 8),

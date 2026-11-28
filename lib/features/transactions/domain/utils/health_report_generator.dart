@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 class ReleaseValidator {
   static bool verifyReleaseGates({
     required double testCoverage,
@@ -21,7 +23,7 @@ class HealthDashboard {
 
 class RecoveryManager {
   static bool attemptAutomaticRecovery() {
-    print('[RECOVERY]: Executing automated repair routines...');
+    developer.log('Executing automated repair routines...', name: 'RecoveryManager');
     return true;
   }
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/core/utils/formatter.dart';
 import 'package:fintrack/features/accounts/presentation/widgets/current_account_badge.dart';
 
 class AccountCard extends StatelessWidget {
-  final AccountModel account;
+  final AccountEntity account;
   final bool isSelected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -39,7 +39,7 @@ class AccountCard extends StatelessWidget {
           ),
           boxShadow: [
             BoxShadow(
-              color: Theme.of(context).colorScheme.shadow.withOpacity(isDark ? 0.2 : 0.04),
+              color: Theme.of(context).colorScheme.shadow.withValues(alpha: isDark ? 0.2 : 0.04),
               blurRadius: 6,
               offset: const Offset(0, 3),
             ),
@@ -52,7 +52,7 @@ class AccountCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 CircleAvatar(
-                  backgroundColor: color.withOpacity(0.1),
+                  backgroundColor: color.withValues(alpha: 0.1),
                   radius: 16,
                   child: Icon(_getIconData(account.icon), color: color, size: 16),
                 ),

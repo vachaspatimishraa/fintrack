@@ -1,3 +1,5 @@
+import 'package:fintrack/core/utils/collection_equality.dart';
+
 enum CalendarActivityLevel {
   none,
   veryLow,
@@ -37,6 +39,70 @@ class CalendarDayData {
   });
 
   bool get hasActivity => transactionCount > 0;
+
+  CalendarDayData copyWith({
+    DateTime? date,
+    double? income,
+    double? expense,
+    double? savings,
+    double? cashFlow,
+    int? transactionCount,
+    double? heatmapValue,
+    CalendarActivityLevel? activityLevel,
+    double? largestExpense,
+    double? largestIncome,
+    double? averageTransaction,
+    Map<String, double>? categoryDistribution,
+  }) {
+    return CalendarDayData(
+      date: date ?? this.date,
+      income: income ?? this.income,
+      expense: expense ?? this.expense,
+      savings: savings ?? this.savings,
+      cashFlow: cashFlow ?? this.cashFlow,
+      transactionCount: transactionCount ?? this.transactionCount,
+      heatmapValue: heatmapValue ?? this.heatmapValue,
+      activityLevel: activityLevel ?? this.activityLevel,
+      largestExpense: largestExpense ?? this.largestExpense,
+      largestIncome: largestIncome ?? this.largestIncome,
+      averageTransaction: averageTransaction ?? this.averageTransaction,
+      categoryDistribution: categoryDistribution ?? this.categoryDistribution,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CalendarDayData &&
+        other.date == date &&
+        other.income == income &&
+        other.expense == expense &&
+        other.savings == savings &&
+        other.cashFlow == cashFlow &&
+        other.transactionCount == transactionCount &&
+        other.heatmapValue == heatmapValue &&
+        other.activityLevel == activityLevel &&
+        other.largestExpense == largestExpense &&
+        other.largestIncome == largestIncome &&
+        other.averageTransaction == averageTransaction &&
+        mapEquals(other.categoryDistribution, categoryDistribution);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        date,
+        income,
+        expense,
+        savings,
+        cashFlow,
+        transactionCount,
+        heatmapValue,
+        activityLevel,
+        largestExpense,
+        largestIncome,
+        averageTransaction,
+        mapHashCode(categoryDistribution),
+      );
 }
 
 class CalendarTransactionItem {
@@ -57,6 +123,42 @@ class CalendarTransactionItem {
     required this.amount,
     required this.hasReceipt,
   });
+
+  CalendarTransactionItem copyWith({
+    String? id,
+    DateTime? date,
+    String? title,
+    String? type,
+    String? category,
+    double? amount,
+    bool? hasReceipt,
+  }) {
+    return CalendarTransactionItem(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      title: title ?? this.title,
+      type: type ?? this.type,
+      category: category ?? this.category,
+      amount: amount ?? this.amount,
+      hasReceipt: hasReceipt ?? this.hasReceipt,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CalendarTransactionItem &&
+        other.id == id &&
+        other.date == date &&
+        other.title == title &&
+        other.type == type &&
+        other.category == category &&
+        other.amount == amount &&
+        other.hasReceipt == hasReceipt;
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, title, type, category, amount, hasReceipt);
 }
 
 class CalendarPeriodSummary {
@@ -87,6 +189,70 @@ class CalendarPeriodSummary {
     required this.highestSpendingDay,
     required this.highestIncomeDay,
   });
+
+  CalendarPeriodSummary copyWith({
+    DateTime? periodStart,
+    DateTime? periodEnd,
+    double? totalIncome,
+    double? totalExpense,
+    double? netCashFlow,
+    int? transactionCount,
+    int? workingDays,
+    int? spendingDays,
+    int? incomeDays,
+    int? noTransactionDays,
+    CalendarDayData? highestSpendingDay,
+    CalendarDayData? highestIncomeDay,
+  }) {
+    return CalendarPeriodSummary(
+      periodStart: periodStart ?? this.periodStart,
+      periodEnd: periodEnd ?? this.periodEnd,
+      totalIncome: totalIncome ?? this.totalIncome,
+      totalExpense: totalExpense ?? this.totalExpense,
+      netCashFlow: netCashFlow ?? this.netCashFlow,
+      transactionCount: transactionCount ?? this.transactionCount,
+      workingDays: workingDays ?? this.workingDays,
+      spendingDays: spendingDays ?? this.spendingDays,
+      incomeDays: incomeDays ?? this.incomeDays,
+      noTransactionDays: noTransactionDays ?? this.noTransactionDays,
+      highestSpendingDay: highestSpendingDay ?? this.highestSpendingDay,
+      highestIncomeDay: highestIncomeDay ?? this.highestIncomeDay,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CalendarPeriodSummary &&
+        other.periodStart == periodStart &&
+        other.periodEnd == periodEnd &&
+        other.totalIncome == totalIncome &&
+        other.totalExpense == totalExpense &&
+        other.netCashFlow == netCashFlow &&
+        other.transactionCount == transactionCount &&
+        other.workingDays == workingDays &&
+        other.spendingDays == spendingDays &&
+        other.incomeDays == incomeDays &&
+        other.noTransactionDays == noTransactionDays &&
+        other.highestSpendingDay == highestSpendingDay &&
+        other.highestIncomeDay == highestIncomeDay;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        periodStart,
+        periodEnd,
+        totalIncome,
+        totalExpense,
+        netCashFlow,
+        transactionCount,
+        workingDays,
+        spendingDays,
+        incomeDays,
+        noTransactionDays,
+        highestSpendingDay,
+        highestIncomeDay,
+      );
 }
 
 class ActivityStreak {
@@ -107,6 +273,38 @@ class ActivityStreak {
         currentSavingsStreak: 0,
         longestActivityStreak: 0,
         longestSavingsStreak: 0,
+      );
+
+  ActivityStreak copyWith({
+    int? currentActivityStreak,
+    int? currentSavingsStreak,
+    int? longestActivityStreak,
+    int? longestSavingsStreak,
+  }) {
+    return ActivityStreak(
+      currentActivityStreak: currentActivityStreak ?? this.currentActivityStreak,
+      currentSavingsStreak: currentSavingsStreak ?? this.currentSavingsStreak,
+      longestActivityStreak: longestActivityStreak ?? this.longestActivityStreak,
+      longestSavingsStreak: longestSavingsStreak ?? this.longestSavingsStreak,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ActivityStreak &&
+        other.currentActivityStreak == currentActivityStreak &&
+        other.currentSavingsStreak == currentSavingsStreak &&
+        other.longestActivityStreak == longestActivityStreak &&
+        other.longestSavingsStreak == longestSavingsStreak;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        currentActivityStreak,
+        currentSavingsStreak,
+        longestActivityStreak,
+        longestSavingsStreak,
       );
 }
 
@@ -131,6 +329,42 @@ class CalendarHabitIndicators {
         restaurantFrequency: false,
         shoppingDays: false,
         subscriptionDays: false,
+      );
+
+  CalendarHabitIndicators copyWith({
+    bool? salaryFirstWeek,
+    bool? weekendSpending,
+    bool? restaurantFrequency,
+    bool? shoppingDays,
+    bool? subscriptionDays,
+  }) {
+    return CalendarHabitIndicators(
+      salaryFirstWeek: salaryFirstWeek ?? this.salaryFirstWeek,
+      weekendSpending: weekendSpending ?? this.weekendSpending,
+      restaurantFrequency: restaurantFrequency ?? this.restaurantFrequency,
+      shoppingDays: shoppingDays ?? this.shoppingDays,
+      subscriptionDays: subscriptionDays ?? this.subscriptionDays,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CalendarHabitIndicators &&
+        other.salaryFirstWeek == salaryFirstWeek &&
+        other.weekendSpending == weekendSpending &&
+        other.restaurantFrequency == restaurantFrequency &&
+        other.shoppingDays == shoppingDays &&
+        other.subscriptionDays == subscriptionDays;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        salaryFirstWeek,
+        weekendSpending,
+        restaurantFrequency,
+        shoppingDays,
+        subscriptionDays,
       );
 }
 
@@ -196,4 +430,48 @@ class CalendarAnalyticsReport {
   }
 
   bool get isEmpty => days.every((day) => !day.hasActivity);
+
+  CalendarAnalyticsReport copyWith({
+    DateTime? visibleMonth,
+    List<CalendarDayData>? days,
+    CalendarPeriodSummary? monthSummary,
+    CalendarPeriodSummary? yearSummary,
+    ActivityStreak? streak,
+    CalendarHabitIndicators? habits,
+    List<String>? insights,
+  }) {
+    return CalendarAnalyticsReport(
+      visibleMonth: visibleMonth ?? this.visibleMonth,
+      days: days ?? this.days,
+      monthSummary: monthSummary ?? this.monthSummary,
+      yearSummary: yearSummary ?? this.yearSummary,
+      streak: streak ?? this.streak,
+      habits: habits ?? this.habits,
+      insights: insights ?? this.insights,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is CalendarAnalyticsReport &&
+        other.visibleMonth == visibleMonth &&
+        listEquals(other.days, days) &&
+        other.monthSummary == monthSummary &&
+        other.yearSummary == yearSummary &&
+        other.streak == streak &&
+        other.habits == habits &&
+        listEquals(other.insights, insights);
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        visibleMonth,
+        Object.hashAll(days),
+        monthSummary,
+        yearSummary,
+        streak,
+        habits,
+        Object.hashAll(insights),
+      );
 }

@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:fintrack/core/database/isar/collections/receipt_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/receipt_entity.dart';
 import 'package:fintrack/features/transactions/presentation/screens/receipt_preview_screen.dart';
 
 class ReceiptThumbnail extends StatelessWidget {
-  final ReceiptModel receipt;
+  final ReceiptEntity receipt;
   final VoidCallback? onDeleted;
 
   const ReceiptThumbnail({super.key, required this.receipt, this.onDeleted});

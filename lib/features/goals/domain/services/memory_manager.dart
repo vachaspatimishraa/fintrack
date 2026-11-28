@@ -1,13 +1,18 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fintrack/features/goals/providers/goal_provider.dart';
-
+/// Pure domain memory/cache coordination hook for Goals.
 class MemoryManager {
-  static void clearGoalCache(Ref ref) {
-    // Logic to clear repository cache if needed or invalidate providers
-    ref.invalidate(goalsStreamProvider);
+  static final List<void Function()> _listeners = [];
+
+  static void registerInvalidator(void Function() callback) {
+    _listeners.add(callback);
   }
 
-  static void onLogout(Ref ref) {
-    clearGoalCache(ref);
+  static void clearGoalCache() {
+    for (final listener in _listeners) {
+      listener();
+    }
+  }
+
+  static void onLogout() {
+    clearGoalCache();
   }
 }

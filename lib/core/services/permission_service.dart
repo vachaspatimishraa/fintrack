@@ -103,24 +103,10 @@ class AppPermissionService {
                 ),
                 const SizedBox(height: 12),
                 const _PermissionItem(
-                  icon: Icons.photo_library_outlined,
-                  title: 'Storage & Photos',
-                  description:
-                      'Attaching receipts to transactions and exporting reports.',
-                ),
-                const SizedBox(height: 12),
-                const _PermissionItem(
                   icon: Icons.camera_alt_outlined,
                   title: 'Camera',
                   description:
                       'Capturing receipt images directly within the app.',
-                ),
-                const SizedBox(height: 12),
-                const _PermissionItem(
-                  icon: Icons.location_on_outlined,
-                  title: 'Location',
-                  description:
-                      'Tagging expense venues and transactions automatically.',
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
@@ -167,13 +153,8 @@ class AppPermissionService {
       // 1. Notifications
       await Permission.notification.request();
 
-      // 2. Camera & Media/Storage
+      // 2. Camera (receipt gallery picks use system Photo Picker without READ_MEDIA_IMAGES)
       await Permission.camera.request();
-      await Permission.photos.request();
-      await Permission.storage.request();
-
-      // 3. Location
-      await Permission.locationWhenInUse.request();
     } catch (_) {
       // Gracefully handle environments (e.g. desktop/test) where native channels differ
     }

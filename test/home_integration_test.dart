@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fintrack/features/home/domain/models/dashboard_model.dart';
 import 'package:fintrack/features/home/domain/models/home_state.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 
 void main() {
   group('DashboardModel tests', () {
@@ -17,10 +17,14 @@ void main() {
     });
 
     test('copyWith updates fields correctly', () {
-      final account = AccountModel()
-        ..uuid = 'acc-1'
-        ..name = 'Savings'
-        ..balance = 100.0;
+      final now = DateTime(2026, 1, 1);
+      final account = AccountEntity(
+        uuid: 'acc-1',
+        name: 'Savings',
+        balance: 100.0,
+        createdAt: now,
+        updatedAt: now,
+      );
 
       var model = const DashboardModel();
       model = model.copyWith(

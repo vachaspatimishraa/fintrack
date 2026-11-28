@@ -1,9 +1,14 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:fintrack/features/reports/domain/entities/report_history_model.dart';
 import 'package:fintrack/features/reports/providers/report_history_provider.dart';
 import 'package:fintrack/features/reports/presentation/controllers/report_history_controller.dart';
+import 'package:fintrack/shared/widgets/active_wallet_pill.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class ReportHistoryScreen extends ConsumerWidget {
   const ReportHistoryScreen({super.key});
@@ -19,6 +24,7 @@ class ReportHistoryScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Export History'),
         actions: [
+          const ActiveWalletPill(),
           IconButton(
             icon: const Icon(Icons.cleaning_services_outlined),
             onPressed: () => _showCleanupDialog(context, controller),
@@ -26,8 +32,10 @@ class ReportHistoryScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: AdaptiveCenteredBody(
+        maxWidth: 840,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
@@ -54,6 +62,7 @@ class ReportHistoryScreen extends ConsumerWidget {
                   ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -107,7 +116,7 @@ class ReportHistoryScreen extends ConsumerWidget {
           color: theme.colorScheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.4)),
+            side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4)),
           ),
           child: Padding(
             padding: const EdgeInsets.all(16.0),
@@ -153,7 +162,7 @@ class ReportHistoryScreen extends ConsumerWidget {
       color: theme.colorScheme.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+        side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -165,7 +174,7 @@ class ReportHistoryScreen extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer.withOpacity(0.4),
+                    color: theme.colorScheme.primaryContainer.withValues(alpha: 0.4),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -237,24 +246,20 @@ class ReportHistoryScreen extends ConsumerWidget {
                 Text(
                   DateFormat('d MMM yyyy, h:mm a').format(entry.createdAt),
                   style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                        color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                       ),
                 ),
                 Row(
                   children: [
                     IconButton(
                       icon: const Icon(Icons.share_outlined, size: 20),
-                      onPressed: () {
-                        // Action for share mock
-                      },
+                      onPressed: () => _shareReportFile(context, entry),
                       tooltip: 'Share',
                     ),
                     IconButton(
                       icon: const Icon(Icons.print_outlined, size: 20),
-                      onPressed: () {
-                        // Action for print mock
-                      },
-                      tooltip: 'Print',
+                      onPressed: () => _shareReportFile(context, entry),
+                      tooltip: 'Export / Print',
                     ),
                   ],
                 ),
@@ -263,6 +268,27 @@ class ReportHistoryScreen extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _shareReportFile(
+    BuildContext context,
+    ReportHistoryEntry entry,
+  ) async {
+    final file = File(entry.filePath);
+    if (!await file.exists()) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Report file is no longer in local cache. Please re-export.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(file.path)], text: entry.reportName),
     );
   }
 
@@ -276,7 +302,7 @@ class ReportHistoryScreen extends ConsumerWidget {
           Icon(
             Icons.history_toggle_off_outlined,
             size: 80,
-            color: theme.colorScheme.primary.withOpacity(0.4),
+            color: theme.colorScheme.primary.withValues(alpha: 0.4),
           ),
           const SizedBox(height: 24),
           Text(

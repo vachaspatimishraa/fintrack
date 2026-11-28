@@ -47,13 +47,16 @@ class _SkeletonChartState extends State<SkeletonChart>
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(16.0),
-              child: CustomPaint(
-                painter: _SkeletonPainter(
-                  animation: _animationController,
-                  baseColor: colorScheme.surfaceContainer,
-                  highlightColor: colorScheme.surface,
+              child: Semantics(
+                label: 'Loading chart data',
+                child: CustomPaint(
+                  painter: _SkeletonPainter(
+                    animation: _animationController,
+                    baseColor: colorScheme.surfaceContainer,
+                    highlightColor: colorScheme.surface,
+                  ),
+                  size: Size.infinite,
                 ),
-                size: Size.infinite,
               ),
             ),
           ),
@@ -92,7 +95,10 @@ class _SkeletonPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SkeletonPainter oldDelegate) => true;
+  bool shouldRepaint(_SkeletonPainter oldDelegate) =>
+      oldDelegate.baseColor != baseColor ||
+      oldDelegate.highlightColor != highlightColor ||
+      oldDelegate.animation != animation;
 }
 
 /// Skeleton loader for cards

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_entity.dart';
 import 'package:fintrack/features/budget/presentation/controllers/budget_controller.dart';
 import 'package:fintrack/core/constants/app_categories.dart';
@@ -78,12 +79,14 @@ class _AddEditBudgetScreenState extends ConsumerState<AddEditBudgetScreen> {
 
     try {
       final controller = ref.read(budgetControllerProvider);
+      final currentAccountId = ref.read(currentAccountProvider);
       final budget = (widget.budget ?? BudgetEntity(
         uuid: '',
         ownerId: '', // Set by repository
         title: _titleController.text,
         budgetType: _budgetType,
         amount: double.parse(_amountController.text),
+        accountId: currentAccountId,
         startDate: _startDate,
         endDate: _endDate,
         createdAt: DateTime.now(),
@@ -94,6 +97,7 @@ class _AddEditBudgetScreenState extends ConsumerState<AddEditBudgetScreen> {
         description: _descriptionController.text,
         budgetType: _budgetType,
         categoryId: _budgetType == 'category' ? _categoryId : null,
+        accountId: widget.budget?.accountId ?? currentAccountId,
         startDate: _startDate,
         endDate: _endDate,
         rolloverEnabled: _rolloverEnabled,

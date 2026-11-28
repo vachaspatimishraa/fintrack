@@ -35,9 +35,12 @@ class ExcelService {
     final bytes = excel.encode();
     if (bytes != null) {
       await file.writeAsBytes(bytes);
-      await Share.shareXFiles([
-        XFile(file.path),
-      ], text: 'My FinTrack Excel Report');
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          text: 'My FinTrack Excel Report',
+        ),
+      );
     }
   }
 }

@@ -161,4 +161,47 @@ class TransactionEntity {
       syncVersion: syncVersion,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionEntity &&
+        other.uuid == uuid &&
+        other.accountId == accountId &&
+        other.type == type &&
+        other.categoryId == categoryId &&
+        other.category == category &&
+        other.amount == amount &&
+        other.title == title &&
+        other.description == description &&
+        other.currency == currency &&
+        other.paymentMethod == paymentMethod &&
+        other.receiptUrl == receiptUrl &&
+        other.receiptLocalPath == receiptLocalPath &&
+        other.isDeleted == isDeleted &&
+        other.isSynced == isSynced &&
+        other.isRecurring == isRecurring &&
+        other.isSystem == isSystem &&
+        other.date == date &&
+        other.createdAt == createdAt &&
+        other.updatedAt == updatedAt &&
+        other.userId == userId &&
+        other.syncVersion == syncVersion;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        accountId,
+        type,
+        categoryId,
+        amount,
+        title,
+        date,
+        updatedAt,
+        isDeleted,
+        isSynced,
+        userId,
+        syncVersion,
+      );
 }

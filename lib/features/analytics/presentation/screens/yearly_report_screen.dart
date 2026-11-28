@@ -11,7 +11,6 @@ import 'package:fintrack/features/analytics/presentation/widgets/category_distri
 import 'package:fintrack/features/analytics/presentation/widgets/financial_health_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/annual_insights_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/skeleton_yearly_report.dart';
-import 'package:fintrack/features/analytics/presentation/widgets/yearly_offline_banner.dart';
 
 class YearlyReportScreen extends ConsumerStatefulWidget {
   const YearlyReportScreen({super.key});
@@ -21,8 +20,6 @@ class YearlyReportScreen extends ConsumerStatefulWidget {
 }
 
 class _YearlyReportScreenState extends ConsumerState<YearlyReportScreen> {
-  bool _offlineMode = false;
-
   void _changeYear(DateTime current, int offset) {
     final nextYear = DateTime(current.year + offset, 1, 1);
     ref.read(selectedYearProvider.notifier).state = nextYear;
@@ -55,7 +52,6 @@ class _YearlyReportScreenState extends ConsumerState<YearlyReportScreen> {
       ),
       body: Column(
         children: [
-          YearlyOfflineBanner(isOffline: _offlineMode),
           Expanded(
             child: reportAsync.when(
               data: (report) {
@@ -286,16 +282,6 @@ class _YearlyReportScreenState extends ConsumerState<YearlyReportScreen> {
                     ref.invalidate(yearlyReportProvider);
                   },
                   child: const Text('Retry'),
-                ),
-                const SizedBox(width: 16),
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _offlineMode = true;
-                    });
-                    ref.invalidate(yearlyReportProvider);
-                  },
-                  child: const Text('Continue Offline'),
                 ),
               ],
             ),

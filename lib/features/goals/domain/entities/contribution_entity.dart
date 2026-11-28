@@ -32,4 +32,20 @@ class ContributionEntity {
       createdAt: createdAt ?? this.createdAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ContributionEntity &&
+        other.uuid == uuid &&
+        other.goalId == goalId &&
+        other.amount == amount &&
+        other.note == note &&
+        other.transactionId == transactionId &&
+        other.createdAt == createdAt;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(uuid, goalId, amount, note, transactionId, createdAt);
 }

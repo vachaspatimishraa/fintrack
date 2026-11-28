@@ -1,15 +1,16 @@
+import 'dart:developer' as developer;
+
 class RepositoryLogger {
   static void logInfo(String message) {
-    // Prints safe metadata only
-    print('[Repository INFO]: $message');
+    developer.log(message, name: 'RepositoryInfo');
   }
 
   static void logError(String message, [Object? error]) {
-    print('[Repository ERROR]: $message ${error != null ? "- $error" : ""}');
+    developer.log('$message ${error != null ? "- $error" : ""}', name: 'RepositoryError');
   }
 
   static void logPerformance(String operation, int durationMs) {
-    print('[Repository PERF]: $operation completed in ${durationMs}ms');
+    developer.log('$operation completed in ${durationMs}ms', name: 'RepositoryPerf');
   }
 
   static Map<String, dynamic> sanitizePayload(Map<String, dynamic> payload) {
@@ -17,6 +18,7 @@ class RepositoryLogger {
     // Redact sensitive financial data from log statements
     if (sanitized.containsKey('amount')) sanitized['amount'] = '[REDACTED]';
     if (sanitized.containsKey('description')) sanitized['description'] = '[REDACTED]';
+    if (sanitized.containsKey('title')) sanitized['title'] = '[REDACTED]';
     if (sanitized.containsKey('receipt_url')) sanitized['receipt_url'] = '[REDACTED]';
     if (sanitized.containsKey('receipt_local_path')) sanitized['receipt_local_path'] = '[REDACTED]';
     return sanitized;

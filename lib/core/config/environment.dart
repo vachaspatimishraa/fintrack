@@ -3,7 +3,7 @@ class Environment {
 
   static const supabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
-    defaultValue: 'https://lvopgqcbzugtwaziockl.supabase.co',
+    defaultValue: '',
   );
 
   static const supabaseAnonKey = String.fromEnvironment(
@@ -13,7 +13,7 @@ class Environment {
 
   static const googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
-    defaultValue: '141496772864-7v9h9kaqrs3fv7o9qqf8gjng1ungu9qr.apps.googleusercontent.com',
+    defaultValue: '',
   );
 
   static const googleIosClientId = String.fromEnvironment(

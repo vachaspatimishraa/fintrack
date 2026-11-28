@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fintrack/core/constants/routes.dart';
 import 'package:fintrack/core/utils/translations.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
+import 'package:fintrack/features/sync/providers/sync_provider.dart';
 
-class EmptyAccountView extends StatelessWidget {
+class EmptyAccountView extends ConsumerWidget {
   const EmptyAccountView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authProvider);
+    final syncState = ref.watch(syncStatusProvider);
+    final isRestoringCloudBackup =
+        authState.status == AuthStatus.authenticated && syncState.isSyncing;
+
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32.0),
@@ -34,6 +42,27 @@ class EmptyAccountView extends StatelessWidget {
               style: TextStyle(fontSize: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
+            if (isRestoringCloudBackup) ...[
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Checking cloud backup...',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 48),
             ElevatedButton(
               onPressed: () {

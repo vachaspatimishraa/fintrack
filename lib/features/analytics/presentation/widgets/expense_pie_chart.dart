@@ -37,11 +37,14 @@ class ExpensePieChart extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 180,
-          child: CustomPaint(
-            painter: _PieChartPainter(categories: categories),
-            size: const Size(double.infinity, 180),
+        Semantics(
+          label: 'Expense breakdown pie chart across ${categories.length} categories',
+          child: SizedBox(
+            height: 180,
+            child: CustomPaint(
+              painter: _PieChartPainter(categories: categories),
+              size: const Size(double.infinity, 180),
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -176,5 +179,6 @@ class _PieChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PieChartPainter oldDelegate) =>
+      oldDelegate.categories != categories;
 }
