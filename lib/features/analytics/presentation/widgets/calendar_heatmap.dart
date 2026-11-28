@@ -52,11 +52,11 @@ class CalendarHeatmap extends StatelessWidget {
       case CalendarActivityLevel.veryLow:
         return colorScheme.primaryContainer;
       case CalendarActivityLevel.low:
-        return colorScheme.primary.withOpacity(0.30);
+        return colorScheme.primary.withValues(alpha: 0.30);
       case CalendarActivityLevel.medium:
-        return colorScheme.secondary.withOpacity(0.45);
+        return colorScheme.secondary.withValues(alpha: 0.45);
       case CalendarActivityLevel.high:
-        return colorScheme.tertiary.withOpacity(0.55);
+        return colorScheme.tertiary.withValues(alpha: 0.55);
       case CalendarActivityLevel.veryHigh:
         return colorScheme.errorContainer;
     }

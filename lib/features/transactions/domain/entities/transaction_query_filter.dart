@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:fintrack/core/utils/collection_equality.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 
 class TransactionQueryFilter {
   final String query;
@@ -6,7 +7,7 @@ class TransactionQueryFilter {
   final List<String> categories;
   final String? accountId;
   final String? paymentMethod;
-  final DateTimeRange? dateRange;
+  final DateRange? dateRange;
   final double? minAmount;
   final double? maxAmount;
   final String? amountComparison; // 'greater', 'less', 'between'
@@ -39,7 +40,7 @@ class TransactionQueryFilter {
     List<String>? categories,
     String? accountId,
     String? paymentMethod,
-    DateTimeRange? dateRange,
+    DateRange? dateRange,
     double? minAmount,
     double? maxAmount,
     String? amountComparison,
@@ -66,4 +67,42 @@ class TransactionQueryFilter {
       sortBy: sortBy ?? this.sortBy,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionQueryFilter &&
+        other.query == query &&
+        other.type == type &&
+        listEquals(other.categories, categories) &&
+        other.accountId == accountId &&
+        other.paymentMethod == paymentMethod &&
+        other.dateRange == dateRange &&
+        other.minAmount == minAmount &&
+        other.maxAmount == maxAmount &&
+        other.amountComparison == amountComparison &&
+        other.hasReceipt == hasReceipt &&
+        other.syncStatus == syncStatus &&
+        other.isDeleted == isDeleted &&
+        other.isRecurring == isRecurring &&
+        other.sortBy == sortBy;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        query,
+        type,
+        Object.hashAll(categories),
+        accountId,
+        paymentMethod,
+        dateRange,
+        minAmount,
+        maxAmount,
+        amountComparison,
+        hasReceipt,
+        syncStatus,
+        isDeleted,
+        isRecurring,
+        sortBy,
+      );
 }

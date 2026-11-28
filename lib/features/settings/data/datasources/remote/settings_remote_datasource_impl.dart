@@ -4,7 +4,7 @@ import 'package:fintrack/features/settings/domain/repositories/settings_remote_d
 
 /// Supabase-backed implementation of [SettingsRemoteDatasource].
 class SettingsRemoteDatasourceImpl implements SettingsRemoteDatasource {
-  final SupabaseClient supabase;
+  final SupabaseClient? supabase;
 
   SettingsRemoteDatasourceImpl(this.supabase);
 

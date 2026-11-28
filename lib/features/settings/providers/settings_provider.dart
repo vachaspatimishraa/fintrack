@@ -7,14 +7,14 @@ import 'package:fintrack/features/settings/data/repositories/settings_repository
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
 import 'package:fintrack/features/settings/domain/repositories/settings_repository.dart';
 import 'package:fintrack/features/settings/domain/repositories/settings_remote_datasource.dart';
-import 'package:fintrack/features/settings/domain/services/theme_service.dart';
-import 'package:fintrack/features/settings/domain/services/dynamic_color_service.dart';
-import 'package:fintrack/features/settings/domain/services/localization_service.dart';
+import 'package:fintrack/core/theme/theme_service.dart';
+import 'package:fintrack/core/theme/dynamic_color_service.dart';
+import 'package:fintrack/core/utils/localization_service.dart';
 import 'package:fintrack/features/settings/providers/backup_provider.dart';
 import 'package:fintrack/features/settings/providers/security_provider.dart';
 
 import 'package:fintrack/features/settings/data/datasources/remote/settings_remote_datasource_impl.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
 
 final settingsLocalDatasourceProvider = Provider<SettingsLocalDatasource>((ref) {
   final isarService = ref.watch(isarInitializationServiceProvider);
@@ -22,7 +22,7 @@ final settingsLocalDatasourceProvider = Provider<SettingsLocalDatasource>((ref) 
 });
 
 final settingsRemoteDatasourceProvider = Provider<SettingsRemoteDatasource>((ref) {
-  return SettingsRemoteDatasourceImpl(Supabase.instance.client);
+  return SettingsRemoteDatasourceImpl(SupabaseConfigService.clientOrNull);
 });
 
 final settingsRepositoryProvider = Provider<SettingsRepository>((ref) {

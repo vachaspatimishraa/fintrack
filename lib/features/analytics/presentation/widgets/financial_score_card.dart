@@ -27,7 +27,7 @@ class FinancialScoreCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -61,7 +61,7 @@ class FinancialScoreCard extends StatelessWidget {
                     gradient: LinearGradient(
                       colors: [
                         scoreColor,
-                        scoreColor.withOpacity(0.6),
+                        scoreColor.withValues(alpha: 0.6),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
@@ -69,7 +69,7 @@ class FinancialScoreCard extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: scoreColor.withOpacity(0.24),
+                        color: scoreColor.withValues(alpha: 0.24),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),
@@ -108,7 +108,7 @@ class FinancialScoreCard extends StatelessWidget {
                       Text(
                         'Your score is based on budget compliance, savings ratio, and cash flow stability.',
                         style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                             ),
                       ),
                     ],

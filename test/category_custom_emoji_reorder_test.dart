@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/core/database/isar/collections/category_model.dart';
 import 'package:fintrack/core/utils/category_emoji_helper.dart';
+import 'package:fintrack/features/transactions/data/mappers/category_mapper.dart';
+import 'package:fintrack/features/transactions/domain/entities/category_entity.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/category_picker_bottom_sheet.dart';
 import 'package:fintrack/features/transactions/providers/transaction_provider.dart';
 
@@ -60,37 +62,74 @@ void main() {
       expect(restored.icon, equals('🥤'));
       expect(restored.name, equals('Drink'));
     });
+
+    test('CategoryEntity supports value equality and CategoryMapper round-trips', () {
+      final t1 = DateTime(2026, 1, 1);
+      final t2 = DateTime(2026, 1, 2);
+      final entityA = CategoryEntity(
+        uuid: 'cat-1',
+        userId: 'u-1',
+        name: 'Food',
+        type: 'expense',
+        icon: '🌯',
+        color: '#4CAF50',
+        order: 2,
+        isDefault: true,
+        createdAt: t1,
+        updatedAt: t2,
+      );
+      final entityB = entityA.copyWith();
+      expect(entityA, equals(entityB));
+      expect(entityA.hashCode, equals(entityB.hashCode));
+
+      final model = CategoryMapper.toModel(entityA);
+      final roundTrip = CategoryMapper.toEntity(model);
+      expect(roundTrip, equals(entityA));
+    });
   });
 
   group('CategoryPickerBottomSheet Widget Tests', () {
     testWidgets('Renders categories with emojis in grid and allows selection', (tester) async {
       String? selected;
+      final now = DateTime(2026, 1, 1);
 
       final testCategories = [
-        CategoryModel()
-          ..uuid = '1'
-          ..name = 'Transport'
-          ..type = 'expense'
-          ..icon = '🚕'
-          ..order = 0,
-        CategoryModel()
-          ..uuid = '2'
-          ..name = 'Apparel'
-          ..type = 'expense'
-          ..icon = '🧥'
-          ..order = 1,
-        CategoryModel()
-          ..uuid = '3'
-          ..name = 'Education'
-          ..type = 'expense'
-          ..icon = '📙'
-          ..order = 2,
-        CategoryModel()
-          ..uuid = '4'
-          ..name = 'Drink'
-          ..type = 'expense'
-          ..icon = '🥤'
-          ..order = 3,
+        CategoryEntity(
+          uuid: '1',
+          name: 'Transport',
+          type: 'expense',
+          icon: '🚕',
+          order: 0,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        CategoryEntity(
+          uuid: '2',
+          name: 'Apparel',
+          type: 'expense',
+          icon: '🧥',
+          order: 1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        CategoryEntity(
+          uuid: '3',
+          name: 'Education',
+          type: 'expense',
+          icon: '📙',
+          order: 2,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        CategoryEntity(
+          uuid: '4',
+          name: 'Drink',
+          type: 'expense',
+          icon: '🥤',
+          order: 3,
+          createdAt: now,
+          updatedAt: now,
+        ),
       ];
 
       await tester.pumpWidget(

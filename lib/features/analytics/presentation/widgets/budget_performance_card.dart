@@ -80,7 +80,7 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
         child: Padding(
@@ -115,7 +115,7 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -135,7 +135,7 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusColor.withOpacity(0.12),
+                    color: statusColor.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -151,39 +151,42 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
             const SizedBox(height: 20),
             Row(
               children: [
-                SizedBox(
-                  width: 100,
-                  height: 100,
-                  child: AnimatedBuilder(
-                    animation: _sweepAnimation,
-                    builder: (context, child) {
-                      return CustomPaint(
-                        painter: _BudgetProgressPainter(
-                          value: _sweepAnimation.value,
-                          color: statusColor,
-                          trackColor: theme.colorScheme.surfaceContainerHighest,
-                        ),
-                        child: Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                '${(progress.utilization * 100).toStringAsFixed(0)}%',
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                              ),
-                              Text(
-                                'Spent',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                              ),
-                            ],
+                Semantics(
+                  label: 'Budget performance ${(progress.utilization * 100).toStringAsFixed(0)} percent spent',
+                  child: SizedBox(
+                    width: 100,
+                    height: 100,
+                    child: AnimatedBuilder(
+                      animation: _sweepAnimation,
+                      builder: (context, child) {
+                        return CustomPaint(
+                          painter: _BudgetProgressPainter(
+                            value: _sweepAnimation.value,
+                            color: statusColor,
+                            trackColor: theme.colorScheme.surfaceContainerHighest,
                           ),
-                        ),
-                      );
-                    },
+                          child: Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '${(progress.utilization * 100).toStringAsFixed(0)}%',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                ),
+                                Text(
+                                  'Spent',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                        color: theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
                 const SizedBox(width: 24),
@@ -234,7 +237,7 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
                   children: progress.exceededCategories.map((c) {
                     return Chip(
                       label: Text(c, style: const TextStyle(fontSize: 11)),
-                      backgroundColor: Colors.red.withOpacity(0.08),
+                      backgroundColor: Colors.red.withValues(alpha: 0.08),
                       side: BorderSide.none,
                       padding: EdgeInsets.zero,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -258,7 +261,7 @@ class _BudgetPerformanceCardState extends State<BudgetPerformanceCard> with Sing
                   children: progress.safeCategories.map((c) {
                     return Chip(
                       label: Text(c, style: const TextStyle(fontSize: 11)),
-                      backgroundColor: const Color(0xFF10B981).withOpacity(0.08),
+                      backgroundColor: const Color(0xFF10B981).withValues(alpha: 0.08),
                       side: BorderSide.none,
                       padding: EdgeInsets.zero,
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

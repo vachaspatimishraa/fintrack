@@ -25,6 +25,13 @@ abstract class SettingsRepository {
   Future<void> updatePin(String pin);
   Future<bool> verifyPin(String pin);
   Future<void> removePin();
+  Future<String> generateAndSaveRecoveryKey();
+  Future<bool> hasRecoveryKey();
+  Future<bool> verifyRecoveryKey(String key);
+  Future<void> setSecurityQuestion(String question, String answer);
+  Future<String?> getSecurityQuestion();
+  Future<bool> verifySecurityAnswer(String answer);
+  Future<void> clearRecoveryBackup();
   Future<void> updateSessionTimeout(String timeout);
   Future<void> updateHideAccountBalances(bool enabled);
   Future<void> updateHideDashboardAmounts(bool enabled);

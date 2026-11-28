@@ -65,7 +65,7 @@ class CategoryDistributionChart extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(20),
           side: BorderSide(
-            color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
           ),
         ),
         child: const SizedBox(
@@ -81,7 +81,7 @@ class CategoryDistributionChart extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -96,10 +96,13 @@ class CategoryDistributionChart extends StatelessWidget {
                   ),
             ),
             const SizedBox(height: 20),
-            SizedBox(
-              height: 180,
-              child: CustomPaint(
-                painter: _PieChartPainter(categories: categories, getCategoryColor: _getCategoryColor),
+            Semantics(
+              label: 'Yearly category distribution chart across ${categories.length} categories',
+              child: SizedBox(
+                height: 180,
+                child: CustomPaint(
+                  painter: _PieChartPainter(categories: categories, getCategoryColor: _getCategoryColor),
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -139,7 +142,7 @@ class CategoryDistributionChart extends StatelessWidget {
                             Text(
                               '${category.transactionCount} transactions (Avg ${AppFormatter.formatCurrency(category.monthlyAverage)}/mo)',
                               style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                                   ),
                             ),
                           ],
@@ -165,7 +168,7 @@ class CategoryDistributionChart extends StatelessWidget {
                               Text(
                                 '${category.percentage.toStringAsFixed(1)}%',
                                 style: theme.textTheme.labelSmall?.copyWith(
-                                      color: theme.colorScheme.onSurfaceVariant.withOpacity(0.8),
+                                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
                                     ),
                               ),
                             ],
@@ -223,5 +226,6 @@ class _PieChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PieChartPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PieChartPainter oldDelegate) =>
+      oldDelegate.categories != categories;
 }

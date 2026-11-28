@@ -18,7 +18,7 @@ class WeaknessCard extends StatelessWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -63,7 +63,7 @@ class WeaknessCard extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.error.withOpacity(0.12),
+                          color: theme.colorScheme.error.withValues(alpha: 0.12),
                           shape: BoxShape.circle,
                         ),
                         child: Icon(

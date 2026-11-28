@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:fintrack/core/utils/collection_equality.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 
 class TransactionState {
@@ -27,6 +28,24 @@ class TransactionState {
       filters: filters ?? this.filters,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionState &&
+        listEquals(other.transactions, transactions) &&
+        other.isLoading == isLoading &&
+        other.errorMessage == errorMessage &&
+        other.filters == filters;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        Object.hashAll(transactions),
+        isLoading,
+        errorMessage,
+        filters,
+      );
 }
 
 class TransactionFilters {
@@ -35,7 +54,7 @@ class TransactionFilters {
   final String? categoryId;
   final String? category;
   final String? accountId;
-  final DateTimeRange? dateRange;
+  final DateRange? dateRange;
 
   const TransactionFilters({
     this.query = '',
@@ -52,7 +71,7 @@ class TransactionFilters {
     String? categoryId,
     String? category,
     String? accountId,
-    DateTimeRange? dateRange,
+    DateRange? dateRange,
     bool clearType = false,
     bool clearCategoryId = false,
     bool clearCategory = false,
@@ -68,4 +87,26 @@ class TransactionFilters {
       dateRange: clearDateRange ? null : (dateRange ?? this.dateRange),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is TransactionFilters &&
+        other.query == query &&
+        other.type == type &&
+        other.categoryId == categoryId &&
+        other.category == category &&
+        other.accountId == accountId &&
+        other.dateRange == dateRange;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        query,
+        type,
+        categoryId,
+        category,
+        accountId,
+        dateRange,
+      );
 }

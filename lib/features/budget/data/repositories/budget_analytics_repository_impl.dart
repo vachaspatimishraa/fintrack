@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_analytics.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_history_record.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_insight.dart';
@@ -19,7 +18,7 @@ class BudgetAnalyticsRepositoryImpl implements BudgetAnalyticsRepository {
   Future<BudgetAnalytics> getBudgetAnalytics() async {
     final budgets = await _budgetRepository.getActiveBudgets();
     final now = DateTime.now();
-    final daysInMonth = DateUtils.getDaysInMonth(now.year, now.month);
+    final daysInMonth = DateTime(now.year, now.month + 1, 0).day;
     final remainingDays = daysInMonth - now.day + 1;
 
     double totalBudget = 0;
@@ -143,24 +142,24 @@ class BudgetAnalyticsRepositoryImpl implements BudgetAnalyticsRepository {
     final List<BudgetInsight> insights = [];
 
     if (analytics.utilizationPercentage > 100) {
-      insights.add(BudgetInsight(
+      insights.add(const BudgetInsight(
         message: 'You have exceeded your total budget this month.',
-        icon: Icons.warning,
-        color: Colors.red,
+        iconName: 'warning',
+        colorValue: 0xFFF44336,
         type: 'negative',
       ));
     } else if (analytics.utilizationPercentage > 80) {
-      insights.add(BudgetInsight(
+      insights.add(const BudgetInsight(
         message: 'You are near your budget limit. Consider reducing non-essential spending.',
-        icon: Icons.info,
-        color: Colors.orange,
+        iconName: 'info',
+        colorValue: 0xFFFF9800,
         type: 'neutral',
       ));
     } else {
-      insights.add(BudgetInsight(
+      insights.add(const BudgetInsight(
         message: 'Your spending is within a healthy range. Keep it up!',
-        icon: Icons.check_circle,
-        color: Colors.green,
+        iconName: 'check_circle',
+        colorValue: 0xFF4CAF50,
         type: 'positive',
       ));
     }
@@ -173,8 +172,8 @@ class BudgetAnalyticsRepositoryImpl implements BudgetAnalyticsRepository {
         final diff = ((lastMonth.spentAmount - currentMonth.spentAmount) / lastMonth.spentAmount * 100).toStringAsFixed(0);
         insights.add(BudgetInsight(
           message: 'You spent $diff% less than last month.',
-          icon: Icons.trending_down,
-          color: Colors.green,
+          iconName: 'trending_down',
+          colorValue: 0xFF4CAF50,
           type: 'positive',
         ));
       }

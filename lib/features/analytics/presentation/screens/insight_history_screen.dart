@@ -43,7 +43,7 @@ class InsightHistoryScreen extends ConsumerWidget {
                 color: theme.colorScheme.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
                 child: ListTile(
                   title: Text(insight.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
@@ -55,7 +55,7 @@ class InsightHistoryScreen extends ConsumerWidget {
                       const SizedBox(height: 8),
                       Text(
                         'Dismissed: ${DateFormat('d MMM yyyy, h:mm a').format(insight.generatedAt)}',
-                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6)),
+                        style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6)),
                       ),
                     ],
                   ),

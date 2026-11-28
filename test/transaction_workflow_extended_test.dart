@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:fintrack/features/transactions/domain/utils/duplicate_transaction_service.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_replacement_service.dart';
+import 'package:fintrack/features/transactions/data/services/receipt_replacement_service.dart';
 import 'package:fintrack/features/transactions/domain/repositories/transaction_repository.dart';
 import 'package:fintrack/core/services/receipt_service.dart';
 

@@ -44,7 +44,7 @@ class OverspendingAnalysisCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: (utilization > 100 ? Colors.red : Colors.green).withOpacity(0.1),
+                    color: (utilization > 100 ? Colors.red : Colors.green).withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(

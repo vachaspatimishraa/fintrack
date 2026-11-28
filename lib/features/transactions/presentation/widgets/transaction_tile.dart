@@ -82,7 +82,9 @@ class TransactionTile extends ConsumerWidget {
                           ? transaction.title
                           : (transaction.description.isNotEmpty
                               ? transaction.description
-                              : 'UPI'),
+                              : (transaction.category.isNotEmpty
+                                  ? transaction.category
+                                  : 'UPI')),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,

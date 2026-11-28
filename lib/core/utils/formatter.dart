@@ -8,11 +8,19 @@ class AppFormatter {
   static String currentLanguage = 'en';
 
   static String formatDate(DateTime date) {
-    return DateFormat.yMMMMd(currentLanguage).format(date);
+    try {
+      return DateFormat.yMMMMd(currentLanguage).format(date);
+    } catch (_) {
+      return DateFormat('MMMM d, y').format(date);
+    }
   }
 
   static String formatTime(DateTime date) {
-    return DateFormat.jm(currentLanguage).format(date);
+    try {
+      return DateFormat.jm(currentLanguage).format(date);
+    } catch (_) {
+      return DateFormat('h:mm a').format(date);
+    }
   }
 
   static String formatCurrency(double amount) {

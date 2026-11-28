@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/home/domain/models/dashboard_model.dart';
 
 class HomeState {
   final bool isLoading;
   final String? error;
   final DashboardModel? dashboard;
-  final DateTimeRange? selectedDateRange;
+  final DateRange? selectedDateRange;
   final String? selectedTypeFilter; // 'income', 'expense', or null
   final String? selectedCategoryFilter; // or null
 
@@ -22,7 +22,7 @@ class HomeState {
     bool? isLoading,
     String? error,
     DashboardModel? dashboard,
-    DateTimeRange? selectedDateRange,
+    DateRange? selectedDateRange,
     String? selectedTypeFilter,
     String? selectedCategoryFilter,
     bool clearError = false,
@@ -39,4 +39,26 @@ class HomeState {
       selectedCategoryFilter: clearCategoryFilter ? null : (selectedCategoryFilter ?? this.selectedCategoryFilter),
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is HomeState &&
+        other.isLoading == isLoading &&
+        other.error == error &&
+        other.dashboard == dashboard &&
+        other.selectedDateRange == selectedDateRange &&
+        other.selectedTypeFilter == selectedTypeFilter &&
+        other.selectedCategoryFilter == selectedCategoryFilter;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        isLoading,
+        error,
+        dashboard,
+        selectedDateRange,
+        selectedTypeFilter,
+        selectedCategoryFilter,
+      );
 }

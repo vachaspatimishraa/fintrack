@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fintrack/features/settings/domain/services/session_manager.dart';
-import 'package:fintrack/features/settings/domain/services/secure_storage_service.dart';
+import 'package:fintrack/features/settings/data/services/session_manager.dart';
+import 'package:fintrack/features/settings/data/services/secure_storage_service.dart';
 
 class FakeSecureStorageService implements SecureStorageService {
   int? _lastAuthTime;

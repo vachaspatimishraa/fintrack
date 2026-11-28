@@ -12,51 +12,54 @@ class ThemeSelectionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return Card(
-      child: Column(
-        children: [
-          _ThemeTile(
-            ref: ref,
-            title: context.translate('system_default'),
-            subtitle: context.translate('system_default_subtitle'),
-            mode: 'system',
-            icon: Icons.brightness_auto,
-            currentMode: currentMode,
-          ),
-          const Divider(height: 1),
-          _ThemeTile(
-            ref: ref,
-            title: context.translate('light'),
-            subtitle: null,
-            mode: 'light',
-            icon: Icons.light_mode,
-            currentMode: currentMode,
-          ),
-          const Divider(height: 1),
-          _ThemeTile(
-            ref: ref,
-            title: context.translate('dark'),
-            subtitle: null,
-            mode: 'dark',
-            icon: Icons.dark_mode,
-            currentMode: currentMode,
-          ),
-          const Divider(height: 1),
-          _ThemeTile(
-            ref: ref,
-            title: context.translate('amoled'),
-            subtitle: context.translate('amoled_subtitle'),
-            mode: 'amoled',
-            icon: Icons.brightness_2,
-            currentMode: currentMode,
-          ),
-        ],
+      child: RadioGroup<String>(
+        groupValue: currentMode,
+        onChanged: (val) {
+          if (val != null) {
+            ref.read(settingsControllerProvider).updateThemeMode(val);
+          }
+        },
+        child: Column(
+          children: [
+            _ThemeTile(
+              title: context.translate('system_default'),
+              subtitle: context.translate('system_default_subtitle'),
+              mode: 'system',
+              icon: Icons.brightness_auto,
+              currentMode: currentMode,
+            ),
+            const Divider(height: 1),
+            _ThemeTile(
+              title: context.translate('light'),
+              subtitle: null,
+              mode: 'light',
+              icon: Icons.light_mode,
+              currentMode: currentMode,
+            ),
+            const Divider(height: 1),
+            _ThemeTile(
+              title: context.translate('dark'),
+              subtitle: null,
+              mode: 'dark',
+              icon: Icons.dark_mode,
+              currentMode: currentMode,
+            ),
+            const Divider(height: 1),
+            _ThemeTile(
+              title: context.translate('amoled'),
+              subtitle: context.translate('amoled_subtitle'),
+              mode: 'amoled',
+              icon: Icons.brightness_2,
+              currentMode: currentMode,
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _ThemeTile extends StatelessWidget {
-  final WidgetRef ref;
   final String title;
   final String? subtitle;
   final String mode;
@@ -64,7 +67,6 @@ class _ThemeTile extends StatelessWidget {
   final String currentMode;
 
   const _ThemeTile({
-    required this.ref,
     required this.title,
     required this.subtitle,
     required this.mode,
@@ -99,9 +101,7 @@ class _ThemeTile extends StatelessWidget {
         color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
       ),
       value: mode,
-      groupValue: currentMode,
       activeColor: theme.colorScheme.primary,
-      onChanged: (val) => ref.read(settingsControllerProvider).updateThemeMode(val!),
       controlAffinity: ListTileControlAffinity.trailing,
     );
   }

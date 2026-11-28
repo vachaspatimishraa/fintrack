@@ -46,9 +46,20 @@ class TransactionListState {
 class TransactionListNotifier extends StateNotifier<TransactionListState> {
   final Ref _ref;
   static const int _pageSize = 30;
+  ProviderSubscription<AsyncValue<List<TransactionEntity>>>? _txSubscription;
 
   TransactionListNotifier(this._ref) : super(const TransactionListState()) {
+    _txSubscription = _ref.listen<AsyncValue<List<TransactionEntity>>>(
+      transactionsStreamProvider,
+      (_, _) => loadInitial(),
+    );
     loadInitial();
+  }
+
+  @override
+  void dispose() {
+    _txSubscription?.close();
+    super.dispose();
   }
 
   Future<void> loadInitial() async {

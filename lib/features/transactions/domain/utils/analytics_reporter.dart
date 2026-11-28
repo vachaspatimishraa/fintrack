@@ -1,15 +1,15 @@
+import 'dart:developer' as developer;
+
 class AnalyticsReporter {
   static void reportPerformance(String operation, int durationMs) {
-    // Telemetry trace (anonymized performance metric)
-    print('[ANALYTICS PERF]: $operation took ${durationMs}ms');
+    developer.log('$operation took ${durationMs}ms', name: 'AnalyticsPerf');
   }
 
   static void reportError(String errorCode, String errorMessage) {
-    // Telemetry crash/failure log
-    print('[ANALYTICS ERROR]: Code: $errorCode | Msg: $errorMessage');
+    developer.log('Code: $errorCode | Msg: $errorMessage', name: 'AnalyticsError');
   }
 
   static void reportSyncQueueSize(int size) {
-    print('[ANALYTICS SYNC]: Pending upload queue size is $size');
+    developer.log('Pending upload queue size is $size', name: 'AnalyticsSync');
   }
 }

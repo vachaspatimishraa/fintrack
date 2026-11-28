@@ -123,7 +123,14 @@ class DeveloperOptionsScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.refresh),
             title: const Text('Rebuild Analytics Cache'),
-            onTap: () {},
+            onTap: () async {
+              await controller.clearCache();
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Analytics cache rebuilt')),
+                );
+              }
+            },
           ),
           const Divider(height: 1),
           ListTile(

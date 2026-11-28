@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
 import 'package:fintrack/features/auth/data/repositories/auth_repository.dart';
 import 'package:fintrack/core/services/auth_service.dart';
 import 'package:fintrack/core/services/sync_service.dart';
@@ -92,10 +93,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
       final user = _repository.currentUser;
       final isGuest = _sessionService.isGuestModeEnabled();
 
-      if (user != null && Supabase.instance.client.auth.currentUser != null) {
+      if (user != null) {
+        await _syncService.claimGuestDataForUser(user.id);
         state = AuthState.authenticated(user);
         await _sessionService.setLastLoginNow();
-        _syncService.triggerSync();
+        unawaited(_syncService.triggerSync());
       } else if (isGuest) {
         state = const AuthState.guest();
       } else {
@@ -104,11 +106,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
       _subscription = _repository.authStateChanges.listen((data) async {
         final session = data.session;
-        if (session != null && Supabase.instance.client.auth.currentUser != null) {
+        if (session != null) {
+          await _syncService.claimGuestDataForUser(session.user.id);
           state = AuthState.authenticated(session.user);
           await _sessionService.setLastLoginNow();
           await _sessionService.setGuestMode(false);
-          _syncService.triggerSync();
+          unawaited(_syncService.triggerSync());
         } else {
           final currentGuest = _sessionService.isGuestModeEnabled();
           if (currentGuest) {
@@ -140,15 +143,22 @@ class AuthNotifier extends StateNotifier<AuthState> {
       await _repository.signInWithGoogle();
     } catch (e) {
       final errorStr = e.toString();
+      debugPrint('Google Sign-In error: $errorStr');
       // If user merely dismissed the Google prompt without an error code
-      if (errorStr.contains('canceled') && !errorStr.contains('16') && !errorStr.contains('failed')) {
+      if (errorStr.contains('GoogleSignInExceptionCode.canceled') &&
+          !errorStr.contains('[16]') &&
+          !errorStr.contains('failed')) {
         state = const AuthState.unauthenticated();
         return;
       }
 
       String userMessage = errorStr;
-      if (errorStr.contains('16') || errorStr.contains('Account reauth failed') || errorStr.contains('code 10')) {
-        userMessage = 'Google Sign-In failed: App SHA-1 or package name is not registered in Google Cloud Console.';
+      if (errorStr.contains('[16]') ||
+          errorStr.contains('Account reauth failed') ||
+          errorStr.contains('code 10') ||
+          errorStr.contains('28444')) {
+        userMessage =
+            'Google Sign-In failed (check Web Client ID, Android SHA-1, & Test Users in Google Cloud Console). Details: $errorStr';
       }
       state = AuthState.unauthenticated(errorMessage: userMessage);
     }
@@ -165,20 +175,30 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    final previousUserId = state.user?.id ?? _repository.currentUser?.id;
     state = const AuthState.loading();
     try {
+      if (previousUserId != null) {
+        await _syncService.detachUserDataToLocal(previousUserId);
+      }
+
       await _repository.signOut();
       await _sessionService.clearSession();
-      
-      //Disable Guest Mode on signOut
-      await _sessionService.setGuestMode(false);
-      
-      //Disable cloud sync
-      final settingsRepo = _ref.read(settingsRepositoryProvider);
-      final currentSettings = await settingsRepo.loadSettings();
-      await settingsRepo.updateSettings(currentSettings.copyWith(syncEnabled: false));
-      
-      state = const AuthState.unauthenticated();
+
+      // Disable cloud sync, but keep user's data locally accessible offline-first.
+      try {
+        final settingsRepo = _ref.read(settingsRepositoryProvider);
+        final currentSettings = await settingsRepo.loadSettings();
+        await settingsRepo.updateSettings(currentSettings.copyWith(syncEnabled: false));
+      } catch (_) {}
+
+      if (previousUserId != null) {
+        await _sessionService.setGuestMode(true);
+        state = const AuthState.guest();
+      } else {
+        await _sessionService.setGuestMode(false);
+        state = const AuthState.unauthenticated();
+      }
     } catch (e) {
       state = AuthState.error(e.toString());
     }
@@ -187,7 +207,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
 // Global service and repository providers
 final authServiceProvider = Provider<AuthService>((ref) {
-  return AuthService(supabase: Supabase.instance.client);
+  return AuthService(supabase: SupabaseConfigService.clientOrNull);
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
@@ -212,5 +232,3 @@ final authProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
     ref: ref,
   );
 });
-
-final migrationPromptShownProvider = StateProvider<bool>((ref) => false);

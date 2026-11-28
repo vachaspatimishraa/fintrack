@@ -40,4 +40,20 @@ class MilestoneEntity {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is MilestoneEntity &&
+        other.uuid == uuid &&
+        other.goalId == goalId &&
+        other.title == title &&
+        other.targetAmount == targetAmount &&
+        other.isCompleted == isCompleted &&
+        other.completedAt == completedAt;
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(uuid, goalId, title, targetAmount, isCompleted, completedAt);
 }

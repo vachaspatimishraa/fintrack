@@ -85,7 +85,7 @@ class SelectionNotifier extends StateNotifier<SelectionState> {
       buffer.writeln('- ${tx.title}: \$${tx.amount.toStringAsFixed(2)} (${tx.type.toUpperCase()}) on ${tx.date.day}/${tx.date.month}/${tx.date.year}');
     }
 
-    Share.share(buffer.toString());
+    SharePlus.instance.share(ShareParams(text: buffer.toString()));
     clearSelection();
   }
 }

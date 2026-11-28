@@ -1,6 +1,8 @@
+import 'dart:developer' as developer;
+
 class BackupCoordinator {
   static bool triggerLocalSnapshot() {
-    print('[BACKUP]: Created local database snapshot.');
+    developer.log('Created local database snapshot.', name: 'BackupCoordinator');
     return true;
   }
 }

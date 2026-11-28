@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/budget/providers/recommendation_provider.dart';
 import 'package:fintrack/features/budget/presentation/widgets/recommendation_card.dart';
-import 'package:fintrack/shared/widgets/offline_banner.dart';
 
 class BudgetRecommendationScreen extends ConsumerWidget {
   const BudgetRecommendationScreen({super.key});
@@ -19,7 +18,6 @@ class BudgetRecommendationScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const OfflineBanner(message: 'Personalized advice generated on-device.'),
           Expanded(
             child: recommendationsAsync.when(
               data: (recs) {

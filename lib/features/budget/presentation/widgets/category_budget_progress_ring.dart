@@ -17,37 +17,40 @@ class CategoryBudgetProgressRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeColor = color ?? (progress > 100 ? Colors.red : (progress > 80 ? Colors.orange : Colors.blue));
     
-    return SizedBox(
-      height: size,
-      width: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: Size(size, size),
-            painter: _RingPainter(
-              progress: progress / 100,
-              color: themeColor,
-              backgroundColor: themeColor.withOpacity(0.1),
+    return Semantics(
+      label: 'Budget utilization ${progress.toStringAsFixed(0)} percent',
+      child: SizedBox(
+        height: size,
+        width: size,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: Size(size, size),
+              painter: _RingPainter(
+                progress: progress / 100,
+                color: themeColor,
+                backgroundColor: themeColor.withValues(alpha: 0.1),
+              ),
             ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                '${progress.toStringAsFixed(0)}%',
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: themeColor,
+            Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  '${progress.toStringAsFixed(0)}%',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    color: themeColor,
+                  ),
                 ),
-              ),
-              Text(
-                'Used',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
-              ),
-            ],
-          ),
-        ],
+                Text(
+                  'Used',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -95,5 +98,8 @@ class _RingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _RingPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.color != color ||
+      oldDelegate.backgroundColor != backgroundColor;
 }

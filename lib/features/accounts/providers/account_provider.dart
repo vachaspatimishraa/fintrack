@@ -1,16 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/splash/providers/initialization_provider.dart';
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/accounts/data/datasources/local/account_local_datasource.dart';
 import 'package:fintrack/features/accounts/data/datasources/remote/account_remote_datasource.dart';
 import 'package:fintrack/features/accounts/domain/repositories/account_repository.dart';
 import 'package:fintrack/features/accounts/data/repositories/account_repository_impl.dart';
-import 'package:fintrack/features/accounts/domain/utils/search_engine.dart';
-import 'package:fintrack/features/accounts/domain/utils/filter_engine.dart';
-import 'package:fintrack/features/accounts/domain/utils/sort_engine.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/data/services/search_engine.dart';
+import 'package:fintrack/features/accounts/data/services/filter_engine.dart';
+import 'package:fintrack/features/accounts/data/services/sort_engine.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/accounts/providers/account_search_provider.dart';
 import 'package:fintrack/features/accounts/providers/account_sort_provider.dart';
 import 'package:fintrack/features/accounts/providers/account_filter_provider.dart';
@@ -22,14 +23,16 @@ final accountLocalDatasourceProvider = Provider<AccountLocalDatasource>((ref) {
 });
 
 final accountRemoteDatasourceProvider = Provider<AccountRemoteDataSource>((ref) {
-  return AccountRemoteDataSource(Supabase.instance.client);
+  return AccountRemoteDataSource(SupabaseConfigService.clientOrNull);
 });
 
 final accountRepositoryProvider = Provider<AccountRepository>((ref) {
+  ref.watch(authProvider.select((s) => s.status));
+  ref.watch(authProvider.select((s) => s.user?.id));
   final localDatasource = ref.watch(accountLocalDatasourceProvider);
   final remoteDatasource = ref.watch(accountRemoteDatasourceProvider);
   final syncService = ref.watch(syncServiceProvider);
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   return AccountRepositoryImpl(
     localDatasource: localDatasource,
     remoteDatasource: remoteDatasource,
@@ -39,13 +42,13 @@ final accountRepositoryProvider = Provider<AccountRepository>((ref) {
 });
 
 // Stream of standard active (non-deleted, non-archived) accounts
-final accountsStreamProvider = StreamProvider<List<AccountModel>>((ref) {
+final accountsStreamProvider = StreamProvider<List<AccountEntity>>((ref) {
   final repository = ref.watch(accountRepositoryProvider);
   return repository.watchAccounts();
 });
 
 // Stream of all active (non-deleted) accounts, including archived
-final allAccountsStreamProvider = StreamProvider<List<AccountModel>>((ref) {
+final allAccountsStreamProvider = StreamProvider<List<AccountEntity>>((ref) {
   final repository = ref.watch(accountRepositoryProvider);
   return repository.watchAllAccounts();
 });
@@ -88,30 +91,34 @@ final currentAccountProvider = StateNotifierProvider<CurrentAccountNotifier, Str
   return CurrentAccountNotifier(prefs);
 });
 
-// Exposes the currently selected AccountModel
-final currentAccountModelProvider = Provider<AccountModel?>((ref) {
+// Exposes the currently selected AccountEntity
+final currentAccountModelProvider = Provider<AccountEntity?>((ref) {
   final currentUuid = ref.watch(currentAccountProvider);
   final accountsAsync = ref.watch(allAccountsStreamProvider);
 
   return accountsAsync.maybeWhen(
     data: (accounts) {
+      if (accounts.isEmpty) return null;
       if (currentUuid == null) {
-        return accounts.isNotEmpty ? accounts.first : null;
+        return accounts.first;
       }
-      return accounts.firstWhere((acc) => acc.uuid == currentUuid, orElse: () => accounts.first);
+      return accounts.firstWhere(
+        (acc) => acc.uuid == currentUuid,
+        orElse: () => accounts.first,
+      );
     },
     orElse: () => null,
   );
 });
 
 // Stream of everything (including deleted) for manage screens
-final everythingAccountsStreamProvider = StreamProvider<List<AccountModel>>((ref) {
+final everythingAccountsStreamProvider = StreamProvider<List<AccountEntity>>((ref) {
   final repository = ref.watch(accountRepositoryProvider);
   return repository.watchEverything();
 });
 
 // Unified filtered and paginated list of accounts
-final filteredAccountsProvider = Provider<List<AccountModel>>((ref) {
+final filteredAccountsProvider = Provider<List<AccountEntity>>((ref) {
   final accountsAsync = ref.watch(everythingAccountsStreamProvider);
   final searchQuery = ref.watch(accountSearchProvider);
   final sortOption = ref.watch(accountSortProvider);
@@ -132,7 +139,7 @@ final filteredAccountsProvider = Provider<List<AccountModel>>((ref) {
       // 4. Paginate
       final offset = pagination.page * pagination.limit;
       if (offset >= list.length) {
-        return <AccountModel>[];
+        return <AccountEntity>[];
       }
       final end = (offset + pagination.limit).clamp(0, list.length);
       return list.sublist(offset, end);

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:uuid/uuid.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/features/home/providers/home_provider.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
@@ -11,7 +12,7 @@ class AccountController {
   AccountController(this._ref);
 
   Future<void> saveAccount({
-    required AccountModel account,
+    required AccountEntity account,
     required String name,
     required String type,
     required double balance,
@@ -31,27 +32,32 @@ class AccountController {
 
     final repository = _ref.read(accountRepositoryProvider);
     final isNew = account.uuid.isEmpty;
+    final accountUuid = isNew ? const Uuid().v4() : account.uuid;
 
-    account.name = trimmedName;
-    account.type = type;
-    account.balance = balance;
-    account.icon = icon;
-    account.colorValue = colorValue;
-    account.notes = notes;
+    final updatedAccount = account.copyWith(
+      uuid: accountUuid,
+      name: trimmedName,
+      type: type,
+      balance: balance,
+      icon: icon,
+      colorValue: colorValue,
+      notes: notes,
+      clearNotes: notes == null,
+    );
 
-    await repository.saveAccount(account);
+    await repository.saveAccount(updatedAccount);
 
     // If new account and balance > 0, create opening balance transaction
     if (isNew && balance > 0) {
       final transactionRepo = _ref.read(transactionRepositoryProvider);
       final openingTransaction = TransactionEntity(
-        accountId: account.uuid,
+        accountId: accountUuid,
         type: 'income',
         category: 'Opening Balance',
         categoryId: 'Opening Balance',
         amount: balance,
         title: openingBalanceTitle ?? 'Opening Balance',
-        description: openingBalanceDesc ?? 'Initial balance for ${account.name}',
+        description: openingBalanceDesc ?? 'Initial balance for $trimmedName',
         date: DateTime.now(),
         isSystem: true,
       );
@@ -60,7 +66,7 @@ class AccountController {
 
     if (isNew) {
       // Set it as current account and last opened account
-      await _ref.read(currentAccountProvider.notifier).selectAccount(account.uuid);
+      await _ref.read(currentAccountProvider.notifier).selectAccount(accountUuid);
     }
   }
 
@@ -76,8 +82,7 @@ class AccountController {
     final repository = _ref.read(accountRepositoryProvider);
     final account = await repository.getAccountByUuid(uuid);
     if (account != null) {
-      account.name = trimmedName;
-      await repository.saveAccount(account);
+      await repository.saveAccount(account.copyWith(name: trimmedName));
     }
   }
 

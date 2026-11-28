@@ -20,22 +20,25 @@ class TrendChart extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      height: 220,
-      child: CustomPaint(
-        painter: _TrendChartPainter(
-          points: points,
-          lineColor: Theme.of(context).colorScheme.primary,
-          averageColor: Theme.of(context).colorScheme.secondary,
-          gridColor: Theme.of(context).colorScheme.outlineVariant,
-        ),
-        child: Align(
-          alignment: Alignment.bottomRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 8, bottom: 4),
-            child: Text(
-              AppFormatter.formatCurrency(points.last.amount),
-              style: Theme.of(context).textTheme.labelSmall,
+    return Semantics(
+      label: 'Spending trend chart with ${points.length} data points',
+      child: SizedBox(
+        height: 220,
+        child: CustomPaint(
+          painter: _TrendChartPainter(
+            points: points,
+            lineColor: Theme.of(context).colorScheme.primary,
+            averageColor: Theme.of(context).colorScheme.secondary,
+            gridColor: Theme.of(context).colorScheme.outlineVariant,
+          ),
+          child: Align(
+            alignment: Alignment.bottomRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8, bottom: 4),
+              child: Text(
+                AppFormatter.formatCurrency(points.last.amount),
+                style: Theme.of(context).textTheme.labelSmall,
+              ),
             ),
           ),
         ),
@@ -107,7 +110,7 @@ class _TrendChartPainter extends CustomPainter {
 
     canvas.drawPath(
       areaPath,
-      Paint()..color = lineColor.withOpacity(0.12),
+      Paint()..color = lineColor.withValues(alpha: 0.12),
     );
     canvas.drawPath(
       linePath,

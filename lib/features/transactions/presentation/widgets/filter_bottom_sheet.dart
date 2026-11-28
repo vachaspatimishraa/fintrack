@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fintrack/core/utils/date_range.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/core/constants/app_categories.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/transaction_list_controller.dart';
@@ -16,7 +17,7 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
   late List<String> _categories;
   late String? _accountId;
   late String? _paymentMethod;
-  late DateTimeRange? _dateRange;
+  late DateRange? _dateRange;
   late double? _minAmount;
   late double? _maxAmount;
   late String? _amountComparison;
@@ -169,10 +170,12 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
                           context: context,
                           firstDate: DateTime(2020),
                           lastDate: DateTime(2100),
-                          initialDateRange: _dateRange,
+                          initialDateRange: _dateRange != null
+                              ? DateTimeRange(start: _dateRange!.start, end: _dateRange!.end)
+                              : null,
                         );
                         if (picked != null) {
-                          setState(() => _dateRange = picked);
+                          setState(() => _dateRange = DateRange(start: picked.start, end: picked.end));
                         }
                       },
                     ),

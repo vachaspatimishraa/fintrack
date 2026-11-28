@@ -28,7 +28,7 @@ class BudgetHistoryCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: color.withOpacity(0.1),
+                    color: color.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
@@ -50,7 +50,7 @@ class BudgetHistoryCard extends StatelessWidget {
             const SizedBox(height: 16),
             LinearProgressIndicator(
               value: record.utilizationPercentage / 100 > 1.0 ? 1.0 : record.utilizationPercentage / 100,
-              backgroundColor: color.withOpacity(0.1),
+              backgroundColor: color.withValues(alpha: 0.1),
               valueColor: AlwaysStoppedAnimation<Color>(color),
               borderRadius: BorderRadius.circular(4),
             ),

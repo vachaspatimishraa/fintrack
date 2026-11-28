@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_entity.dart';
 import 'package:fintrack/features/budget/domain/entities/budget_query_filter.dart';
-import 'package:fintrack/features/budget/domain/utils/budget_pagination_service.dart';
+import 'package:fintrack/features/budget/data/services/budget_pagination_service.dart';
 import 'package:fintrack/features/budget/providers/budget_provider.dart';
 
 class BudgetListState {

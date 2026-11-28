@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:crypto/crypto.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
 import 'package:fintrack/features/settings/domain/entities/app_information_entity.dart';
@@ -5,7 +8,7 @@ import 'package:fintrack/features/settings/domain/entities/backup_history_entity
 import 'package:fintrack/features/settings/domain/repositories/settings_repository.dart';
 import 'package:fintrack/features/settings/domain/repositories/backup_repository.dart';
 import 'package:fintrack/features/settings/domain/utils/settings_performance_service.dart';
-import 'package:fintrack/features/settings/domain/services/secure_storage_service.dart';
+import 'package:fintrack/features/settings/data/services/secure_storage_service.dart';
 import 'package:fintrack/features/settings/domain/repositories/settings_remote_datasource.dart';
 import 'package:fintrack/features/settings/data/datasources/local/settings_local_datasource.dart';
 import 'package:fintrack/features/settings/data/mappers/settings_mapper.dart';
@@ -112,15 +115,121 @@ class SettingsRepositoryImpl implements SettingsRepository {
   }
 
   @override
-  Future<void> updatePin(String pin) async {}
-
-  @override
-  Future<bool> verifyPin(String pin) async {
-    return false;
+  Future<void> updatePin(String pin) async {
+    if (pin.length < 4) {
+      throw ArgumentError('PIN must be at least 4 digits.');
+    }
+    final salt = _generateSalt();
+    final hash = _hashSecret(pin, salt);
+    await _secureStorage.savePinHash(hash, salt);
+    final current = await loadSettings();
+    await updateSettings(current.copyWith(hasPin: true));
   }
 
   @override
-  Future<void> removePin() async {}
+  Future<bool> verifyPin(String pin) async {
+    final stored = await _secureStorage.getPinHash();
+    if (stored == null) return false;
+    final candidateHash = _hashSecret(pin, stored.salt);
+    return _constantTimeEquals(candidateHash, stored.hash);
+  }
+
+  @override
+  Future<void> removePin() async {
+    await _secureStorage.deletePinHash();
+    final current = await loadSettings();
+    await updateSettings(current.copyWith(hasPin: false));
+  }
+
+  @override
+  Future<String> generateAndSaveRecoveryKey() async {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    final random = Random.secure();
+    String chunk() => List.generate(4, (_) => chars[random.nextInt(chars.length)]).join();
+    final plainKey = 'FT-${chunk()}-${chunk()}';
+    final normalized = _normalizeRecoveryKey(plainKey);
+    final salt = _generateSalt();
+    final hash = _hashSecret(normalized, salt);
+    await _secureStorage.saveRecoveryKeyHash(hash, salt);
+    return plainKey;
+  }
+
+  @override
+  Future<bool> hasRecoveryKey() async {
+    return (await _secureStorage.getRecoveryKeyHash()) != null;
+  }
+
+  @override
+  Future<bool> verifyRecoveryKey(String key) async {
+    final stored = await _secureStorage.getRecoveryKeyHash();
+    if (stored == null) return false;
+    final normalized = _normalizeRecoveryKey(key);
+    if (normalized.isEmpty) return false;
+    final candidateHash = _hashSecret(normalized, stored.salt);
+    return _constantTimeEquals(candidateHash, stored.hash);
+  }
+
+  @override
+  Future<void> setSecurityQuestion(String question, String answer) async {
+    final trimmedQuestion = question.trim();
+    final normalizedAnswer = _normalizeSecurityAnswer(answer);
+    if (trimmedQuestion.isEmpty || normalizedAnswer.isEmpty) {
+      throw ArgumentError('Security question and answer cannot be empty.');
+    }
+    final salt = _generateSalt();
+    final hash = _hashSecret(normalizedAnswer, salt);
+    await _secureStorage.saveSecurityQuestion(trimmedQuestion, hash, salt);
+  }
+
+  @override
+  Future<String?> getSecurityQuestion() async {
+    final data = await _secureStorage.getSecurityQuestion();
+    return data?.question;
+  }
+
+  @override
+  Future<bool> verifySecurityAnswer(String answer) async {
+    final stored = await _secureStorage.getSecurityQuestion();
+    if (stored == null) return false;
+    final normalized = _normalizeSecurityAnswer(answer);
+    if (normalized.isEmpty) return false;
+    final candidateHash = _hashSecret(normalized, stored.salt);
+    return _constantTimeEquals(candidateHash, stored.hash);
+  }
+
+  @override
+  Future<void> clearRecoveryBackup() async {
+    await _secureStorage.deleteRecoveryKeyHash();
+    await _secureStorage.deleteSecurityQuestion();
+  }
+
+  String _generateSalt() {
+    final random = Random.secure();
+    final saltBytes = List<int>.generate(16, (_) => random.nextInt(256));
+    return base64UrlEncode(saltBytes);
+  }
+
+  String _normalizeRecoveryKey(String key) {
+    return key.trim().toUpperCase().replaceAll(RegExp(r'[\s-]+'), '');
+  }
+
+  String _normalizeSecurityAnswer(String answer) {
+    return answer.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  String _hashSecret(String secret, String salt) {
+    final bytes = utf8.encode('$salt:$secret');
+    return sha256.convert(bytes).toString();
+  }
+
+  bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (int i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
 
   @override
   Future<void> updateSessionTimeout(String timeout) async {
@@ -208,24 +317,43 @@ class SettingsRepositoryImpl implements SettingsRepository {
 
   @override
   Future<String> loadPrivacyPolicy() async {
-    return 'Privacy Policy...';
+    return 'FinTrack stores your accounts, transactions, budgets, and goals locally on your device first. '
+        'Cloud synchronization is strictly opt-in via Google Sign-In and transmits encrypted data only for your authenticated account. '
+        'Financial descriptions and monetary figures are never written to diagnostic logs or shared with third parties.';
   }
 
   @override
   Future<String> loadTermsOfService() async {
-    return 'Terms of Service...';
+    return 'FinTrack is provided for personal finance organization and budgeting insights. '
+        'You retain full ownership of all locally stored and exported data. '
+        'Always verify critical financial calculations and back up important records regularly.';
   }
 
   @override
   Future<List<Map<String, String>>> loadReleaseNotes() async {
-    return [];
+    return const [
+      {
+        'version': '1.0.0',
+        'date': '2026-11-27',
+        'notes': 'Offline-first wallets & transactions, Analytics, Budgets, Goals, Reports export (PDF/Excel/CSV), biometric app lock, and Material 3 themes.',
+      },
+    ];
   }
 
   // Developer
   @override
-  Future<void> clearApplicationCache() async {}
+  Future<void> clearApplicationCache() async {
+    _cachedSettings = null;
+  }
+
   @override
-  Future<void> clearAnalyticsCache() async {}
+  Future<void> clearAnalyticsCache() async {
+    _cachedSettings = null;
+  }
+
   @override
-  Future<void> rebuildIndexes() async {}
+  Future<void> rebuildIndexes() async {
+    _cachedSettings = null;
+    await loadSettings();
+  }
 }

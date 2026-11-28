@@ -55,7 +55,7 @@ class InsightCard extends ConsumerWidget {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
         side: BorderSide(
-          color: insight.pinned ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: insight.pinned ? theme.colorScheme.primary : theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
           width: insight.pinned ? 2 : 1,
         ),
       ),
@@ -80,7 +80,7 @@ class InsightCard extends ConsumerWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.12),
+                      color: color.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -136,7 +136,7 @@ class InsightCard extends ConsumerWidget {
                   Text(
                     'Confidence: ${(insight.confidence * 100).toStringAsFixed(0)}%',
                     style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                          color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                         ),
                   ),
                   TextButton.icon(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:fintrack/core/utils/collection_equality.dart';
 
 enum BudgetEventType {
   budgetCreated,
@@ -18,6 +19,30 @@ class BudgetEvent {
     required this.budgetUuid,
     this.payload = const {},
   });
+
+  BudgetEvent copyWith({
+    BudgetEventType? type,
+    String? budgetUuid,
+    Map<String, dynamic>? payload,
+  }) {
+    return BudgetEvent(
+      type: type ?? this.type,
+      budgetUuid: budgetUuid ?? this.budgetUuid,
+      payload: payload ?? this.payload,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BudgetEvent &&
+        other.type == type &&
+        other.budgetUuid == budgetUuid &&
+        mapEquals(other.payload, payload);
+  }
+
+  @override
+  int get hashCode => Object.hash(type, budgetUuid, mapHashCode(payload));
 }
 
 class BudgetEventBus {

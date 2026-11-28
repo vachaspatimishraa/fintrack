@@ -10,51 +10,27 @@ class BudgetSortSheet extends ConsumerWidget {
     final sortBy = ref.watch(budgetListProvider).filter.sortBy;
 
     return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(
-            padding: EdgeInsets.all(16.0),
-            child: Text('Sort By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
-          _SortTile(
-            label: 'Newest First',
-            value: 'newest',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          _SortTile(
-            label: 'Oldest First',
-            value: 'oldest',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          _SortTile(
-            label: 'Name (A-Z)',
-            value: 'name',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          _SortTile(
-            label: 'Highest Amount',
-            value: 'amount_high',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          _SortTile(
-            label: 'Lowest Amount',
-            value: 'amount_low',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          _SortTile(
-            label: 'Highest Progress',
-            value: 'progress_high',
-            groupValue: sortBy,
-            onChanged: (val) => _handleSort(ref, context, val!),
-          ),
-          const SizedBox(height: 16),
-        ],
+      child: RadioGroup<String>(
+        groupValue: sortBy,
+        onChanged: (val) {
+          if (val != null) _handleSort(ref, context, val);
+        },
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16.0),
+              child: Text('Sort By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            const _SortTile(label: 'Newest First', value: 'newest'),
+            const _SortTile(label: 'Oldest First', value: 'oldest'),
+            const _SortTile(label: 'Name (A-Z)', value: 'name'),
+            const _SortTile(label: 'Highest Amount', value: 'amount_high'),
+            const _SortTile(label: 'Lowest Amount', value: 'amount_low'),
+            const _SortTile(label: 'Highest Progress', value: 'progress_high'),
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
@@ -68,14 +44,10 @@ class BudgetSortSheet extends ConsumerWidget {
 class _SortTile extends StatelessWidget {
   final String label;
   final String value;
-  final String groupValue;
-  final ValueChanged<String?> onChanged;
 
   const _SortTile({
     required this.label,
     required this.value,
-    required this.groupValue,
-    required this.onChanged,
   });
 
   @override
@@ -83,8 +55,6 @@ class _SortTile extends StatelessWidget {
     return RadioListTile<String>(
       title: Text(label),
       value: value,
-      groupValue: groupValue,
-      onChanged: onChanged,
     );
   }
 }

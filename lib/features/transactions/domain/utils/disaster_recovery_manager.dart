@@ -1,6 +1,11 @@
+import 'dart:developer' as developer;
+
 class DisasterRecoveryManager {
   static bool handleCorruptedDatabase() {
-    print('[RECOVERY]: Database corruption detected. Backing up and restoring valid snapshot...');
+    developer.log(
+      'Database corruption detected. Backing up and restoring valid snapshot.',
+      name: 'DisasterRecovery',
+    );
     return true;
   }
 }

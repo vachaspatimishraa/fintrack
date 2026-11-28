@@ -61,7 +61,7 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       child: Padding(
@@ -120,15 +120,18 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
               ),
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              height: 180,
-              child: CustomPaint(
-                painter: _LineTrendPainter(
-                  values: values,
-                  lineColor: trendColor,
-                  gridColor: theme.colorScheme.outlineVariant.withOpacity(0.4),
-                  textStyle: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.8),
+            Semantics(
+              label: 'Monthly $_selectedTrend trend chart with ${values.length} points',
+              child: SizedBox(
+                height: 180,
+                child: CustomPaint(
+                  painter: _LineTrendPainter(
+                    values: values,
+                    lineColor: trendColor,
+                    gridColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                    textStyle: theme.textTheme.labelSmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
+                    ),
                   ),
                 ),
               ),
@@ -140,19 +143,19 @@ class _MonthlyTrendChartState extends State<MonthlyTrendChart> {
                 Text(
                   '1st',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                   ),
                 ),
                 Text(
                   '15th',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                   ),
                 ),
                 Text(
                   '${widget.dailyBreakdown.length}th',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -180,10 +183,10 @@ class _TrendChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selectedColor = color.withOpacity(0.12);
+    final selectedColor = color.withValues(alpha: 0.12);
     final border = isSelected
         ? BorderSide(color: color, width: 1.5)
-        : BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.5));
+        : BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.5));
 
     return InkWell(
       onTap: onTap,
@@ -291,8 +294,8 @@ class _LineTrendPainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          lineColor.withOpacity(0.24),
-          lineColor.withOpacity(0.0),
+          lineColor.withValues(alpha: 0.24),
+          lineColor.withValues(alpha: 0.0),
         ],
       ).createShader(Rect.fromLTWH(0, paddingY, chartWidth, chartHeight))
       ..style = PaintingStyle.fill;

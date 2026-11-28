@@ -5,11 +5,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
 
 class ReceiptService {
   final ImagePicker _picker = ImagePicker();
 
-  SupabaseClient get _supabase => Supabase.instance.client;
+  SupabaseClient? get _supabase => SupabaseConfigService.clientOrNull;
 
   Future<File?> pickReceipt(ImageSource source) async {
     final pickedFile = await _picker.pickImage(
@@ -36,14 +37,15 @@ class ReceiptService {
   }
 
   Future<String?> uploadReceipt(File file) async {
-    final userId = _supabase.auth.currentUser?.id;
-    if (userId == null) return null;
+    final supabase = _supabase;
+    final userId = supabase?.auth.currentUser?.id;
+    if (supabase == null || userId == null) return null;
 
     try {
       final extension = p.extension(file.path);
       final fileName = '$userId/${const Uuid().v4()}$extension';
 
-      await _supabase.storage
+      await supabase.storage
           .from('receipts')
           .upload(
             fileName,
@@ -51,12 +53,14 @@ class ReceiptService {
             fileOptions: const FileOptions(cacheControl: '3600', upsert: false),
           );
 
-      final publicUrl = _supabase.storage
+      final publicUrl = supabase.storage
           .from('receipts')
           .getPublicUrl(fileName);
       return publicUrl;
     } catch (e) {
-      debugPrint('Error uploading receipt to Supabase: $e');
+      if (kDebugMode) {
+        debugPrint('Error uploading receipt to Supabase: $e');
+      }
       return null;
     }
   }

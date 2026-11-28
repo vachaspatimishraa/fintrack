@@ -44,7 +44,7 @@ class SavedReportsScreen extends ConsumerWidget {
                 color: theme.colorScheme.surfaceContainerLow,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: theme.colorScheme.outlineVariant.withOpacity(0.3)),
+                  side: BorderSide(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.3)),
                 ),
                 child: ListTile(
                   title: Text(report.name, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),

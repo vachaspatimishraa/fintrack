@@ -12,12 +12,13 @@ import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/transaction_controller.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/category_picker_bottom_sheet.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/receipt_picker_bottom_sheet.dart';
-import 'package:fintrack/features/transactions/domain/utils/draft_manager.dart';
+import 'package:fintrack/features/transactions/data/services/draft_manager.dart';
 import 'package:fintrack/features/settings/domain/entities/currency_entity.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:fintrack/core/services/receipt_service.dart';
 import 'package:fintrack/core/utils/category_emoji_helper.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class AddEditTransactionScreen extends ConsumerStatefulWidget {
   final TransactionEntity? transaction;
@@ -358,7 +359,9 @@ class _AddEditTransactionScreenState
                 : context.translate('add_transaction'),
           ),
         ),
-        body: accountsAsync.when(
+        body: AdaptiveCenteredBody(
+          maxWidth: 760,
+          child: accountsAsync.when(
           data: (accounts) {
             if (accounts.isEmpty) {
               return Center(
@@ -408,34 +411,40 @@ class _AddEditTransactionScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SegmentedButton<String>(
-                      style: SegmentedButton.styleFrom(
-                        selectedBackgroundColor: primaryThemeColor.withValues(
-                          alpha: 0.2,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _WidgetTypeToggleButton(
+                            label: context.translate('income'),
+                            isSelected: _type == 'income',
+                            activeColor: AppColors.income,
+                            onTap: () {
+                              if (_type != 'income') {
+                                setState(() {
+                                  _type = 'income';
+                                  _category = AppCategories.income.first;
+                                });
+                              }
+                            },
+                          ),
                         ),
-                        selectedForegroundColor: primaryThemeColor,
-                      ),
-                      segments: [
-                        ButtonSegment(
-                          value: 'expense',
-                          label: Text(context.translate('expense')),
-                          icon: const Icon(Icons.remove_circle_outline),
-                        ),
-                        ButtonSegment(
-                          value: 'income',
-                          label: Text(context.translate('income')),
-                          icon: const Icon(Icons.add_circle_outline),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _WidgetTypeToggleButton(
+                            label: context.translate('expense'),
+                            isSelected: _type == 'expense',
+                            activeColor: AppColors.expense,
+                            onTap: () {
+                              if (_type != 'expense') {
+                                setState(() {
+                                  _type = 'expense';
+                                  _category = AppCategories.expense.first;
+                                });
+                              }
+                            },
+                          ),
                         ),
                       ],
-                      selected: {_type},
-                      onSelectionChanged: (val) {
-                        setState(() {
-                          _type = val.first;
-                          _category = _type == 'income'
-                              ? AppCategories.income.first
-                              : AppCategories.expense.first;
-                        });
-                      },
                     ),
                     const SizedBox(height: 20),
                     TextFormField(
@@ -658,6 +667,7 @@ class _AddEditTransactionScreenState
               const Center(child: CircularProgressIndicator.adaptive()),
           error: (err, _) =>
               Center(child: Text('${context.translate('error')}: $err')),
+        ),
         ),
         bottomNavigationBar: Container(
           padding: const EdgeInsets.all(16.0),
@@ -917,11 +927,6 @@ class _AddEditTransactionScreenState
 
       if (!mounted) return;
 
-      // Show temporary helper snackbar if saved purely offline
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.translate('saved_locally_sync'))),
-      );
-
       setState(() {
         _isSaving = false;
       });
@@ -936,5 +941,57 @@ class _AddEditTransactionScreenState
         );
       }
     }
+  }
+}
+
+class _WidgetTypeToggleButton extends StatelessWidget {
+  final String label;
+  final bool isSelected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  const _WidgetTypeToggleButton({
+    required this.label,
+    required this.isSelected,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final unselectedBg = isDark ? AppColors.widgetDarkInputBg : AppColors.widgetToggleUnselected;
+    final unselectedBorder = isDark ? AppColors.widgetDarkBorder : AppColors.widgetInputBorder;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: label,
+      child: Material(
+        color: isSelected ? activeColor : unselectedBg,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(10),
+              border: isSelected ? null : Border.all(color: unselectedBorder, width: 1),
+            ),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+                color: isSelected ? Colors.white : activeColor,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

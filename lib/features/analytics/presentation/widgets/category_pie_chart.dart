@@ -38,11 +38,14 @@ class CategoryPieChart extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 180,
-          child: CustomPaint(
-            painter: _PieChartPainter(rankings: rankings),
-            size: const Size(double.infinity, 180),
+        Semantics(
+          label: 'Category distribution pie chart across ${rankings.length} categories',
+          child: SizedBox(
+            height: 180,
+            child: CustomPaint(
+              painter: _PieChartPainter(rankings: rankings),
+              size: const Size(double.infinity, 180),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -178,5 +181,6 @@ class _PieChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PieChartPainter oldDelegate) =>
+      oldDelegate.rankings != rankings;
 }

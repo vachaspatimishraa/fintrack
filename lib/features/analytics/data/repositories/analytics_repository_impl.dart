@@ -17,22 +17,29 @@ import 'package:fintrack/features/analytics/domain/entities/financial_health_dat
 import 'package:fintrack/features/analytics/domain/utils/financial_health_engine.dart';
 import 'package:fintrack/features/analytics/domain/entities/ai_insight_data.dart';
 import 'package:fintrack/features/analytics/domain/utils/ai_insight_engine.dart';
+import 'package:fintrack/features/analytics/domain/utils/analytics_optimization_engine.dart';
 import 'package:fintrack/features/analytics/data/datasources/repository_cache.dart';
 
 
 
 
 class AnalyticsRepositoryImpl implements AnalyticsRepository {
+  /// Minimum transaction count before delegating heavy aggregations to a background isolate.
+  static const int isolateOffloadThreshold = 500;
+
   final TransactionRepository _transactionRepository;
   final BudgetRepository _budgetRepository;
+  final String? selectedAccountId;
   final List<CustomReportConfig> _savedReports = [];
   final List<AIInsight> _historyInsights = [];
   final StreamController<List<CustomReportConfig>> _customReportsController = StreamController<List<CustomReportConfig>>.broadcast();
   final RepositoryCache _cache = RepositoryCache();
 
-
-
-  AnalyticsRepositoryImpl(this._transactionRepository, this._budgetRepository) {
+  AnalyticsRepositoryImpl(
+    this._transactionRepository,
+    this._budgetRepository, {
+    this.selectedAccountId,
+  }) {
     // Populate presets
     _savedReports.addAll([
       CustomReportConfig(
@@ -70,30 +77,118 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
     _budgetRepository.watchBudgets().listen((_) => _cache.clear());
   }
 
+  static MonthlyReport _aggregateMonthlyIsolate(({
+    List<TransactionEntity> transactions,
+    List<BudgetEntity> budgets,
+    DateTime monthAnchor,
+  }) args) {
+    return MonthlyAggregator.aggregate(
+      transactions: args.transactions,
+      budgets: args.budgets,
+      monthAnchor: args.monthAnchor,
+    );
+  }
+
+  static YearlyReport _aggregateYearlyIsolate(({
+    List<TransactionEntity> transactions,
+    List<BudgetEntity> budgets,
+    DateTime yearAnchor,
+  }) args) {
+    return YearlyAggregator.aggregate(
+      transactions: args.transactions,
+      budgets: args.budgets,
+      yearAnchor: args.yearAnchor,
+    );
+  }
+
+  static CustomReportDataset _generateCustomReportIsolate(({
+    List<TransactionEntity> transactions,
+    CustomReportFilter filter,
+    String groupBy,
+    String sortBy,
+  }) args) {
+    return CustomReportEngine.generate(
+      transactions: args.transactions,
+      filter: args.filter,
+      groupBy: args.groupBy,
+      sortBy: args.sortBy,
+    );
+  }
+
+  String get _cacheScope =>
+      (selectedAccountId != null && selectedAccountId!.isNotEmpty)
+          ? selectedAccountId!
+          : 'all';
+
+  List<TransactionEntity> _filterTransactions(List<TransactionEntity> list) {
+    final accountId = selectedAccountId;
+    if (accountId == null || accountId.isEmpty) return list;
+    return list.where((tx) => tx.accountId == accountId).toList(growable: false);
+  }
+
+  List<BudgetEntity> _filterBudgets(List<BudgetEntity> list) {
+    final accountId = selectedAccountId;
+    if (accountId == null || accountId.isEmpty) return list;
+    return list.where((b) => b.accountId == accountId).toList(growable: false);
+  }
+
+  Future<List<TransactionEntity>> _getScopedTransactions() async {
+    return _filterTransactions(await _transactionRepository.getTransactions());
+  }
+
+  Stream<List<TransactionEntity>> _watchScopedTransactions() {
+    return _transactionRepository.watchTransactions().map(_filterTransactions);
+  }
+
+  Future<List<BudgetEntity>> _getScopedBudgets() async {
+    return _filterBudgets(await _budgetRepository.getActiveBudgets());
+  }
+
+  Stream<List<BudgetEntity>> _watchScopedBudgets() {
+    return _budgetRepository.watchBudgets().map(_filterBudgets);
+  }
+
   @override
   Future<AnalyticsState> getAnalyticsState() async {
-    final list = await _transactionRepository.getTransactions();
+    final list = await _getScopedTransactions();
+    if (list.length >= isolateOffloadThreshold) {
+      return AnalyticsOptimizationEngine.runInBackground(
+        'analytics_state',
+        AnalyticsEngine.calculateState,
+        list,
+      );
+    }
     return AnalyticsEngine.calculateState(list);
   }
 
   @override
   Stream<AnalyticsState> watchAnalyticsState() {
-    return _transactionRepository.watchTransactions().map(AnalyticsEngine.calculateState);
+    return _watchScopedTransactions().map(AnalyticsEngine.calculateState);
   }
 
   @override
   Future<MonthlyReport> getMonthlyReport(DateTime monthAnchor) async {
-    final key = 'monthly-${monthAnchor.year}-${monthAnchor.month}';
+    final key = 'monthly-$_cacheScope-${monthAnchor.year}-${monthAnchor.month}';
     final cached = _cache.get<MonthlyReport>(key);
     if (cached != null) return cached;
 
-    final transactions = await _transactionRepository.getTransactions();
-    final budgets = await _budgetRepository.getActiveBudgets();
-    final report = MonthlyAggregator.aggregate(
-      transactions: transactions,
-      budgets: budgets,
-      monthAnchor: monthAnchor,
-    );
+    final transactions = await _getScopedTransactions();
+    final budgets = await _getScopedBudgets();
+    final report = transactions.length >= isolateOffloadThreshold
+        ? await AnalyticsOptimizationEngine.runInBackground(
+            'monthly_report',
+            _aggregateMonthlyIsolate,
+            (
+              transactions: transactions,
+              budgets: budgets,
+              monthAnchor: monthAnchor,
+            ),
+          )
+        : MonthlyAggregator.aggregate(
+            transactions: transactions,
+            budgets: budgets,
+            monthAnchor: monthAnchor,
+          );
     _cache.put(key, report);
     return report;
   }
@@ -159,7 +254,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       }
     }
 
-    final txSub = _transactionRepository.watchTransactions().listen(
+    final txSub = _watchScopedTransactions().listen(
       (txs) {
         lastTx = txs;
         emit();
@@ -171,7 +266,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       },
     );
 
-    final budgetSub = _budgetRepository.watchBudgets().listen(
+    final budgetSub = _watchScopedBudgets().listen(
       (bgts) {
         lastBudgets = bgts;
         emit();
@@ -193,17 +288,27 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
 
   @override
   Future<YearlyReport> getYearlyReport(DateTime yearAnchor) async {
-    final key = 'yearly-${yearAnchor.year}';
+    final key = 'yearly-$_cacheScope-${yearAnchor.year}';
     final cached = _cache.get<YearlyReport>(key);
     if (cached != null) return cached;
 
-    final transactions = await _transactionRepository.getTransactions();
-    final budgets = await _budgetRepository.getActiveBudgets();
-    final report = YearlyAggregator.aggregate(
-      transactions: transactions,
-      budgets: budgets,
-      yearAnchor: yearAnchor,
-    );
+    final transactions = await _getScopedTransactions();
+    final budgets = await _getScopedBudgets();
+    final report = transactions.length >= isolateOffloadThreshold
+        ? await AnalyticsOptimizationEngine.runInBackground(
+            'yearly_report',
+            _aggregateYearlyIsolate,
+            (
+              transactions: transactions,
+              budgets: budgets,
+              yearAnchor: yearAnchor,
+            ),
+          )
+        : YearlyAggregator.aggregate(
+            transactions: transactions,
+            budgets: budgets,
+            yearAnchor: yearAnchor,
+          );
     _cache.put(key, report);
     return report;
   }
@@ -269,7 +374,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       }
     }
 
-    final txSub = _transactionRepository.watchTransactions().listen(
+    final txSub = _watchScopedTransactions().listen(
       (txs) {
         lastTx = txs;
         emit();
@@ -281,7 +386,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       },
     );
 
-    final budgetSub = _budgetRepository.watchBudgets().listen(
+    final budgetSub = _watchScopedBudgets().listen(
       (bgts) {
         lastBudgets = bgts;
         emit();
@@ -303,7 +408,19 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
 
   @override
   Future<CustomReportDataset> generateCustomReport(CustomReportFilter filter, String groupBy, String sortBy) async {
-    final transactions = await _transactionRepository.getTransactions();
+    final transactions = await _getScopedTransactions();
+    if (transactions.length >= isolateOffloadThreshold) {
+      return AnalyticsOptimizationEngine.runInBackground(
+        'custom_report',
+        _generateCustomReportIsolate,
+        (
+          transactions: transactions,
+          filter: filter,
+          groupBy: groupBy,
+          sortBy: sortBy,
+        ),
+      );
+    }
     return CustomReportEngine.generate(
       transactions: transactions,
       filter: filter,
@@ -347,12 +464,12 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
 
   @override
   Future<FinancialHealthReport> calculateFinancialHealth() async {
-    const key = 'financial-health';
+    final key = 'financial-health-$_cacheScope';
     final cached = _cache.get<FinancialHealthReport>(key);
     if (cached != null) return cached;
 
-    final transactions = await _transactionRepository.getTransactions();
-    final budgets = await _budgetRepository.getActiveBudgets();
+    final transactions = await _getScopedTransactions();
+    final budgets = await _getScopedBudgets();
     final report = FinancialHealthEngine.evaluate(
       transactions: transactions,
       budgets: budgets,
@@ -385,7 +502,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       }
     }
 
-    final txSub = _transactionRepository.watchTransactions().listen(
+    final txSub = _watchScopedTransactions().listen(
       (txs) {
         lastTx = txs;
         emit();
@@ -397,7 +514,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       },
     );
 
-    final budgetSub = _budgetRepository.watchBudgets().listen(
+    final budgetSub = _watchScopedBudgets().listen(
       (bgts) {
         lastBudgets = bgts;
         emit();
@@ -419,11 +536,11 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
 
   @override
   Future<AIInsightsReport> generateAIInsights() async {
-    const key = 'ai-insights';
+    final key = 'ai-insights-$_cacheScope';
     final cached = _cache.get<AIInsightsReport>(key);
     if (cached != null) return cached;
 
-    final transactions = await _transactionRepository.getTransactions();
+    final transactions = await _getScopedTransactions();
     final report = AIInsightEngine.generate(transactions: transactions);
     if (report.isEmpty) return report;
 
@@ -487,7 +604,7 @@ class AnalyticsRepositoryImpl implements AnalyticsRepository {
       }
     }
 
-    final txSub = _transactionRepository.watchTransactions().listen(
+    final txSub = _watchScopedTransactions().listen(
       (txs) {
         lastTx = txs;
         emit();

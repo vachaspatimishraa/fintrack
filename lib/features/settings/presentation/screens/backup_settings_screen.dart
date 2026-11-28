@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
 import 'package:fintrack/features/settings/presentation/controllers/settings_controller.dart';
@@ -33,6 +34,9 @@ class BackupSettingsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
             _buildSectionTitle(context, 'History & Restore'),
             _buildHistoryCard(context),
+            const SizedBox(height: 24),
+            _buildSectionTitle(context, 'Data Privacy'),
+            _buildDeleteDataCard(context, ref),
             const SizedBox(height: 48),
           ],
         ),
@@ -118,6 +122,64 @@ class BackupSettingsScreen extends ConsumerWidget {
             MaterialPageRoute(builder: (context) => const BackupHistoryScreen()),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildDeleteDataCard(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    return Card(
+      child: ListTile(
+        leading: Icon(Icons.delete_forever_outlined, color: theme.colorScheme.error),
+        title: Text(
+          'Delete All Financial Data',
+          style: TextStyle(
+            color: theme.colorScheme.error,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: const Text(
+          'Permanently erase local wallets, transactions, budgets, goals, and synced cloud copies.',
+        ),
+        onTap: () => _confirmDeleteAllData(context, ref),
+      ),
+    );
+  }
+
+  void _confirmDeleteAllData(BuildContext context, WidgetRef ref) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete All Financial Data?'),
+        content: const Text(
+          'This permanently deletes all wallets, transactions, budgets, goals, and any backed-up cloud records. This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () async {
+              Navigator.of(dialogContext).pop();
+              final userId = ref.read(authProvider).user?.id;
+              await ref.read(syncServiceProvider).deleteAllUserData(userId: userId);
+              if (userId != null) {
+                await ref.read(authProvider.notifier).signOut();
+              }
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('All financial data deleted.')),
+                );
+              }
+            },
+            child: const Text('Delete Everything'),
+          ),
+        ],
       ),
     );
   }

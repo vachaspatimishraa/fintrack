@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/core/constants/colors.dart';
 import 'package:fintrack/core/database/isar/collections/settings_model.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
-import 'package:fintrack/features/settings/domain/services/theme_service.dart';
+import 'package:fintrack/core/theme/theme_service.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 
 void main() {

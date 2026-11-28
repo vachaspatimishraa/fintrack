@@ -4,7 +4,6 @@ import 'package:fintrack/features/analytics/providers/ai_insight_provider.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/insight_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/forecast_card.dart';
 import 'package:fintrack/features/analytics/presentation/widgets/smart_recommendation_card.dart';
-import 'package:fintrack/features/analytics/presentation/widgets/insight_offline_banner.dart';
 import 'package:fintrack/features/analytics/presentation/screens/insight_history_screen.dart';
 
 class AIInsightsScreen extends ConsumerStatefulWidget {
@@ -15,8 +14,6 @@ class AIInsightsScreen extends ConsumerStatefulWidget {
 }
 
 class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
-  bool _offlineMode = false;
-
   @override
   Widget build(BuildContext context) {
     final reportAsync = ref.watch(aiInsightsProvider);
@@ -46,7 +43,6 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
       ),
       body: Column(
         children: [
-          InsightOfflineBanner(isOffline: _offlineMode),
           Expanded(
             child: reportAsync.when(
               data: (report) {
@@ -192,7 +188,7 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
             Icon(
               Icons.auto_awesome_outlined,
               size: 80,
-              color: theme.colorScheme.primary.withOpacity(0.4),
+              color: theme.colorScheme.primary.withValues(alpha: 0.4),
             ),
             const SizedBox(height: 24),
             Text(
@@ -234,7 +230,7 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
             Icon(
               Icons.error_outline_outlined,
               size: 80,
-              color: theme.colorScheme.error.withOpacity(0.6),
+              color: theme.colorScheme.error.withValues(alpha: 0.6),
             ),
             const SizedBox(height: 24),
             Text(
@@ -261,16 +257,6 @@ class _AIInsightsScreenState extends ConsumerState<AIInsightsScreen> {
                     ref.invalidate(aiInsightsProvider);
                   },
                   child: const Text('Retry'),
-                ),
-                const SizedBox(width: 16),
-                OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _offlineMode = true;
-                    });
-                    ref.invalidate(aiInsightsProvider);
-                  },
-                  child: const Text('Continue Offline'),
                 ),
               ],
             ),

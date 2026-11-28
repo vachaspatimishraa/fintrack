@@ -4,23 +4,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import 'package:fintrack/core/database/isar/collections/receipt_model.dart';
 import 'package:fintrack/core/database/isar/collections/transaction_model.dart';
+import 'package:fintrack/features/transactions/data/mappers/receipt_mapper.dart';
+import 'package:fintrack/features/transactions/domain/entities/receipt_entity.dart';
 import 'package:fintrack/features/transactions/domain/repositories/receipt_repository.dart';
 import 'package:fintrack/features/transactions/domain/utils/image_validator.dart';
 import 'package:fintrack/features/transactions/domain/utils/receipt_compression_service.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_cache_service.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_storage_service.dart';
+import 'package:fintrack/features/transactions/data/services/receipt_cache_service.dart';
+import 'package:fintrack/features/transactions/data/datasources/remote/receipt_storage_service.dart';
 import 'package:fintrack/core/services/sync_service.dart';
 
 class ReceiptRepositoryImpl implements ReceiptRepository {
   final Isar _isar;
-  final SupabaseClient _supabase;
+  final SupabaseClient? _supabase;
   final SyncService _syncService;
   final ReceiptCacheService cacheService;
   final ReceiptStorageService _storageService;
 
   ReceiptRepositoryImpl({
     required Isar isar,
-    required SupabaseClient supabase,
+    SupabaseClient? supabase,
     required SyncService syncService,
     required this.cacheService,
     required ReceiptStorageService storageService,
@@ -30,14 +32,20 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
         _storageService = storageService;
 
   @override
-  Future<ReceiptModel?> getReceiptByTransactionId(String transactionId) {
-    return _isar.receiptModels.filter().transactionIdEqualTo(transactionId).isDeletedEqualTo(false).findFirst();
+  Future<ReceiptEntity?> getReceiptByTransactionId(String transactionId) async {
+    final model = await _isar.receiptModels
+        .filter()
+        .transactionIdEqualTo(transactionId)
+        .isDeletedEqualTo(false)
+        .findFirst();
+    return model != null ? ReceiptMapper.toEntity(model) : null;
   }
 
   @override
-  Future<void> saveReceipt(ReceiptModel receipt) async {
+  Future<void> saveReceipt(ReceiptEntity receipt) async {
+    final model = ReceiptMapper.toModel(receipt);
     await _isar.writeTxn(() async {
-      await _isar.receiptModels.put(receipt);
+      await _isar.receiptModels.put(model);
     });
   }
 
@@ -75,7 +83,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
   }
 
   @override
-  Future<ReceiptModel> compressAndSaveReceiptLocally(String transactionId, File file) async {
+  Future<ReceiptEntity> compressAndSaveReceiptLocally(String transactionId, File file) async {
     final validationError = ImageValidator.validate(file);
     if (validationError != null) {
       throw ArgumentError(validationError);
@@ -100,7 +108,8 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
       ..createdAt = DateTime.now()
       ..updatedAt = DateTime.now();
 
-    await saveReceipt(receipt);
+    final entity = ReceiptMapper.toEntity(receipt);
+    await saveReceipt(entity);
 
     // Queue sync upload
     await _syncService.queueSync(
@@ -110,7 +119,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
       payload: receipt.toJson(),
     );
 
-    return receipt;
+    return entity;
   }
 
   @override
@@ -121,7 +130,7 @@ class ReceiptRepositoryImpl implements ReceiptRepository {
     final file = File(receipt.localPath);
     if (!await file.exists()) return;
 
-    final userId = _supabase.auth.currentUser?.id ?? 'guest';
+    final userId = _supabase?.auth.currentUser?.id ?? 'guest';
     final tx = await _isar.transactionModels.filter().uuidEqualTo(receipt.transactionId).findFirst();
     final accountId = tx?.accountId ?? 'wallet';
     final date = tx?.date ?? DateTime.now();

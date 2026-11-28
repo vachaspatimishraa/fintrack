@@ -5,7 +5,6 @@ import 'package:fintrack/features/budget/presentation/widgets/budget_card.dart';
 import 'package:fintrack/features/budget/presentation/screens/add_edit_budget_screen.dart';
 
 import 'package:fintrack/features/budget/presentation/widgets/category_budget_statistics_card.dart';
-import 'package:fintrack/shared/widgets/offline_banner.dart';
 
 class CategoryBudgetScreen extends ConsumerWidget {
   const CategoryBudgetScreen({super.key});
@@ -21,7 +20,6 @@ class CategoryBudgetScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const OfflineBanner(message: 'Category budgets are managed locally.'),
           Expanded(
             child: allBudgetsAsync.when(
               data: (budgets) {

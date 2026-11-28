@@ -17,7 +17,7 @@ class BudgetRecommendationEntity {
   final String? budgetId;
   final String? categoryId;
 
-  BudgetRecommendationEntity({
+  const BudgetRecommendationEntity({
     required this.uuid,
     required this.userId,
     required this.type,
@@ -76,4 +76,48 @@ class BudgetRecommendationEntity {
       categoryId: categoryId ?? this.categoryId,
     );
   }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is BudgetRecommendationEntity &&
+        other.uuid == uuid &&
+        other.userId == userId &&
+        other.type == type &&
+        other.title == title &&
+        other.message == message &&
+        other.reason == reason &&
+        other.expectedSavings == expectedSavings &&
+        other.confidence == confidence &&
+        other.accepted == accepted &&
+        other.dismissed == dismissed &&
+        other.applied == applied &&
+        other.createdAt == createdAt &&
+        other.appliedAt == appliedAt &&
+        other.dismissedAt == dismissedAt &&
+        other.severity == severity &&
+        other.budgetId == budgetId &&
+        other.categoryId == categoryId;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        uuid,
+        userId,
+        type,
+        title,
+        message,
+        reason,
+        expectedSavings,
+        confidence,
+        accepted,
+        dismissed,
+        applied,
+        createdAt,
+        appliedAt,
+        dismissedAt,
+        severity,
+        budgetId,
+        categoryId,
+      );
 }

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/core/utils/formatter.dart';
 import 'package:fintrack/features/accounts/presentation/widgets/current_account_badge.dart';
 
 class AccountTile extends StatelessWidget {
-  final AccountModel account;
+  final AccountEntity account;
   final bool isSelected;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -32,7 +32,7 @@ class AccountTile extends StatelessWidget {
       ),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: color.withOpacity(0.1),
+          backgroundColor: color.withValues(alpha: 0.1),
           child: Icon(_getIconData(account.icon), color: color),
         ),
         title: Row(

@@ -1,10 +1,10 @@
 import 'dart:io';
-import 'package:fintrack/core/database/isar/collections/receipt_model.dart';
+import 'package:fintrack/features/transactions/domain/entities/receipt_entity.dart';
 
 abstract class ReceiptRepository {
-  Future<ReceiptModel?> getReceiptByTransactionId(String transactionId);
-  Future<void> saveReceipt(ReceiptModel receipt);
+  Future<ReceiptEntity?> getReceiptByTransactionId(String transactionId);
+  Future<void> saveReceipt(ReceiptEntity receipt);
   Future<void> deleteReceipt(String uuid);
-  Future<ReceiptModel> compressAndSaveReceiptLocally(String transactionId, File file);
+  Future<ReceiptEntity> compressAndSaveReceiptLocally(String transactionId, File file);
   Future<void> uploadReceipt(String uuid);
 }

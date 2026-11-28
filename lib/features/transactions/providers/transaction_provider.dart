@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:fintrack/core/utils/date_range.dart';
+import 'package:fintrack/core/config/supabase_config_service.dart';
+import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/splash/providers/initialization_provider.dart';
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/transactions/data/datasources/local/transaction_local_datasource.dart';
@@ -12,14 +13,14 @@ import 'package:fintrack/features/transactions/domain/repositories/transaction_r
 import 'package:fintrack/features/transactions/domain/repositories/trash_repository.dart';
 import 'package:fintrack/features/transactions/data/repositories/trash_repository_impl.dart';
 import 'package:fintrack/core/services/receipt_service.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_replacement_service.dart';
-import 'package:fintrack/core/database/isar/collections/category_model.dart';
+import 'package:fintrack/features/transactions/data/services/receipt_replacement_service.dart';
+import 'package:fintrack/features/transactions/domain/entities/category_entity.dart';
 import 'package:fintrack/features/transactions/domain/repositories/category_repository.dart';
 import 'package:fintrack/features/transactions/data/repositories/category_repository_impl.dart';
 import 'package:fintrack/features/transactions/domain/repositories/receipt_repository.dart';
 import 'package:fintrack/features/transactions/data/repositories/receipt_repository_impl.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_cache_service.dart';
-import 'package:fintrack/features/transactions/domain/utils/receipt_storage_service.dart';
+import 'package:fintrack/features/transactions/data/services/receipt_cache_service.dart';
+import 'package:fintrack/features/transactions/data/datasources/remote/receipt_storage_service.dart';
 
 final transactionLocalDatasourceProvider = Provider<TransactionLocalDatasource>((ref) {
   final isarService = ref.watch(isarInitializationServiceProvider);
@@ -27,15 +28,17 @@ final transactionLocalDatasourceProvider = Provider<TransactionLocalDatasource>(
 });
 
 final transactionRemoteDatasourceProvider = Provider<TransactionRemoteDataSource>((ref) {
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   return TransactionRemoteDataSource(supabase);
 });
 
 final transactionRepositoryProvider = Provider<TransactionRepository>((ref) {
+  ref.watch(authProvider.select((s) => s.status));
+  ref.watch(authProvider.select((s) => s.user?.id));
   final localDatasource = ref.watch(transactionLocalDatasourceProvider);
   final remoteDatasource = ref.watch(transactionRemoteDatasourceProvider);
   final syncService = ref.watch(syncServiceProvider);
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   final isarService = ref.watch(isarInitializationServiceProvider);
   return TransactionRepositoryImpl(
     localDatasource: localDatasource,
@@ -72,7 +75,7 @@ class TransactionFilterNotifier extends StateNotifier<TransactionFilters> {
       ? state = state.copyWith(clearAccountId: true)
       : state = state.copyWith(accountId: a);
 
-  void setDateRange(DateTimeRange? d) => d == null
+  void setDateRange(DateRange? d) => d == null
       ? state = state.copyWith(clearDateRange: true)
       : state = state.copyWith(dateRange: d);
 
@@ -137,9 +140,11 @@ final receiptReplacementServiceProvider = Provider<ReceiptReplacementService>((r
 });
 
 final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
+  ref.watch(authProvider.select((s) => s.status));
+  ref.watch(authProvider.select((s) => s.user?.id));
   final isarService = ref.watch(isarInitializationServiceProvider);
   final syncService = ref.watch(syncServiceProvider);
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   return CategoryRepositoryImpl(
     isar: isarService.isar,
     supabase: supabase,
@@ -148,12 +153,12 @@ final categoryRepositoryProvider = Provider<CategoryRepository>((ref) {
 });
 
 final receiptCacheServiceProvider = Provider<ReceiptCacheService>((ref) => ReceiptCacheService());
-final receiptStorageServiceProvider = Provider<ReceiptStorageService>((ref) => ReceiptStorageService(Supabase.instance.client));
+final receiptStorageServiceProvider = Provider<ReceiptStorageService>((ref) => ReceiptStorageService(SupabaseConfigService.clientOrNull));
 
 final receiptRepositoryProvider = Provider<ReceiptRepository>((ref) {
   final isarService = ref.watch(isarInitializationServiceProvider);
   final syncService = ref.watch(syncServiceProvider);
-  final supabase = Supabase.instance.client;
+  final supabase = SupabaseConfigService.clientOrNull;
   final cache = ref.watch(receiptCacheServiceProvider);
   final storage = ref.watch(receiptStorageServiceProvider);
   return ReceiptRepositoryImpl(
@@ -165,7 +170,7 @@ final receiptRepositoryProvider = Provider<ReceiptRepository>((ref) {
   );
 });
 
-final categoriesStreamProvider = StreamProvider<List<CategoryModel>>((ref) {
+final categoriesStreamProvider = StreamProvider<List<CategoryEntity>>((ref) {
   final repo = ref.watch(categoryRepositoryProvider);
   return repo.watchCategories();
 });

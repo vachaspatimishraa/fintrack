@@ -17,11 +17,11 @@ class SmartRecommendationCard extends StatelessWidget {
 
     return Card(
       elevation: 0,
-      color: theme.colorScheme.primaryContainer.withOpacity(0.12),
+      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
         side: BorderSide(
-          color: theme.colorScheme.primary.withOpacity(0.24),
+          color: theme.colorScheme.primary.withValues(alpha: 0.24),
         ),
       ),
       child: Padding(
@@ -81,7 +81,7 @@ class SmartRecommendationCard extends StatelessWidget {
                           Text(
                             p.description,
                             style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onPrimaryContainer.withOpacity(0.8),
+                                  color: theme.colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
                                 ),
                           ),
                         ],

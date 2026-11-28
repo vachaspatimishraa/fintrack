@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fintrack/core/constants/routes.dart';
+import 'package:fintrack/core/utils/date_range.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
 import 'package:fintrack/features/accounts/presentation/screens/account_list_screen.dart';
 import 'package:fintrack/features/accounts/presentation/screens/create_account_screen.dart';
 import 'package:fintrack/features/transactions/presentation/screens/add_edit_transaction_screen.dart';
 import 'package:fintrack/features/transactions/presentation/controllers/transaction_controller.dart';
-import 'package:fintrack/features/auth/providers/auth_provider.dart';
 import 'package:fintrack/features/home/domain/models/dashboard_model.dart';
 import 'package:fintrack/features/home/domain/models/home_state.dart';
 import 'package:fintrack/features/home/providers/home_provider.dart';
@@ -19,17 +20,101 @@ import 'package:fintrack/features/transactions/domain/entities/transaction_entit
 import 'package:fintrack/features/transactions/presentation/screens/transaction_details_screen.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/undo_delete_snackbar.dart';
 import 'package:fintrack/features/home/presentation/widgets/app_navigation_drawer.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 import 'package:fintrack/core/utils/translations.dart';
 import 'package:fintrack/features/accounts/presentation/controllers/account_controller.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
 import 'package:fintrack/core/services/permission_service.dart';
+import 'package:fintrack/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:fintrack/features/budget/presentation/screens/budget_dashboard_screen.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return const DashboardTab();
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  int _selectedIndex = 0;
+
+  static const List<Widget> _pages = [
+    DashboardTab(),
+    AnalyticsScreen(),
+    BudgetDashboardScreen(),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 720;
+        if (isWide) {
+          return Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _selectedIndex,
+                  onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+                  labelType: NavigationRailLabelType.all,
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home),
+                      label: Text('Home'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.analytics_outlined),
+                      selectedIcon: Icon(Icons.analytics),
+                      label: Text('Analytics'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.pie_chart_outline),
+                      selectedIcon: Icon(Icons.pie_chart),
+                      label: Text('Budgets'),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: IndexedStack(
+                    index: _selectedIndex,
+                    children: _pages,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: IndexedStack(
+            index: _selectedIndex,
+            children: _pages,
+          ),
+          bottomNavigationBar: NavigationBar(
+            selectedIndex: _selectedIndex,
+            onDestinationSelected: (idx) => setState(() => _selectedIndex = idx),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.home_outlined),
+                selectedIcon: Icon(Icons.home),
+                label: 'Home',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.analytics_outlined),
+                selectedIcon: Icon(Icons.analytics),
+                label: 'Analytics',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.pie_chart_outline),
+                selectedIcon: Icon(Icons.pie_chart),
+                label: 'Budgets',
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 }
 
@@ -53,17 +138,6 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
     if (_hasCheckedPostFrame || !mounted) return;
     _hasCheckedPostFrame = true;
 
-    final authState = ref.read(authProvider);
-    if (authState.status == AuthStatus.authenticated) {
-      final hasGuestData = await ref
-          .read(authProvider.notifier)
-          .hasGuestData();
-      final promptShown = ref.read(migrationPromptShownProvider);
-      if (hasGuestData && !promptShown && mounted) {
-        ref.read(migrationPromptShownProvider.notifier).state = true;
-        _showMigrationDialog(context, ref);
-      }
-    }
     if (mounted) {
       await AppPermissionService.promptInitialPermissions(context);
     }
@@ -74,20 +148,6 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
     final homeState = ref.watch(homeStateProvider);
     final homeController = ref.read(homeControllerProvider);
     final accountsAsync = ref.watch(accountsStreamProvider);
-
-    ref.listen<AuthState>(authProvider, (previous, next) async {
-      if (next.status == AuthStatus.authenticated &&
-          previous?.status != AuthStatus.authenticated) {
-        final hasGuestData = await ref
-            .read(authProvider.notifier)
-            .hasGuestData();
-        final promptShown = ref.read(migrationPromptShownProvider);
-        if (hasGuestData && !promptShown && mounted) {
-          ref.read(migrationPromptShownProvider.notifier).state = true;
-          _showMigrationDialog(context, ref);
-        }
-      }
-    });
 
     return Scaffold(
       drawer: const AppNavigationDrawer(),
@@ -105,24 +165,85 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
             }
             return Column(
               children: [
-                // 2. Offline Mode Banner
-                if (homeState.dashboard?.syncStatus == HomeSyncStatus.offline)
-                  const OfflineBanner(),
-
-                // 3. Main Dashboard content (Scrollable transaction list + Static summary cards)
+                // Adaptive Dashboard Content: dual-pane on tablets/unfolded foldables,
+                // single-column + sticky bottom actions on compact phones.
                 Expanded(
-                  child: RefreshIndicator.adaptive(
-                    onRefresh: homeController.refreshDashboard,
-                    child: CustomScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      slivers: [
-                        // Date section & Overview statistics
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16.0,
-                              vertical: 8.0,
+                  child: AdaptiveDualPane(
+                    primaryFlex: 5,
+                    secondaryFlex: 7,
+                    compactBuilder: (_) => Column(
+                      children: [
+                        Expanded(
+                          child: RefreshIndicator.adaptive(
+                            onRefresh: homeController.refreshDashboard,
+                            child: CustomScrollView(
+                              physics: const AlwaysScrollableScrollPhysics(),
+                              slivers: [
+                                SliverToBoxAdapter(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16.0,
+                                      vertical: 8.0,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      children: [
+                                        _AccountSwitcherWidget(
+                                          currentAccount:
+                                              homeState.dashboard?.currentAccount,
+                                          accounts: accounts,
+                                        ),
+                                        const SizedBox(height: 16),
+                                        const DateSection(),
+                                        const SizedBox(height: 12),
+                                        if (homeState.isLoading)
+                                          const LoadingSkeleton()
+                                        else if (homeState.error != null)
+                                          ErrorStateView(
+                                            errorMessage: homeState.error!,
+                                            onRetry: homeController.refreshDashboard,
+                                            onContinueOffline: () => ref
+                                                .read(homeStateProvider.notifier)
+                                                .clearError(),
+                                          )
+                                        else
+                                          const OverviewCards(),
+                                        const SizedBox(height: 16),
+                                        _TransactionsHeaderRow(
+                                          hasActiveFilter:
+                                              homeState.selectedTypeFilter != null ||
+                                                  homeState.selectedDateRange != null,
+                                          onClearFilters:
+                                              homeController.clearFilters,
+                                        ),
+                                        const SizedBox(height: 8),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                if (!homeState.isLoading && homeState.error == null)
+                                  SliverPadding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16.0,
+                                    ),
+                                    sliver: TransactionListSection(
+                                      transactions:
+                                          homeState.dashboard?.recentTransactions ??
+                                              [],
+                                    ),
+                                  ),
+                              ],
                             ),
+                          ),
+                        ),
+                        const BottomActionButtons(),
+                      ],
+                    ),
+                    primary: Column(
+                      children: [
+                        Expanded(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20.0, 12.0, 0.0, 12.0),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -140,57 +261,54 @@ class _DashboardTabState extends ConsumerState<DashboardTab> {
                                   ErrorStateView(
                                     errorMessage: homeState.error!,
                                     onRetry: homeController.refreshDashboard,
+                                    onContinueOffline: () => ref
+                                        .read(homeStateProvider.notifier)
+                                        .clearError(),
                                   )
                                 else
                                   const OverviewCards(),
-                                const SizedBox(height: 16),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      context.translate('transactions'),
-                                      style: const TextStyle(
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                    if (homeState.selectedTypeFilter != null ||
-                                        homeState.selectedDateRange != null)
-                                      TextButton.icon(
-                                        onPressed: homeController.clearFilters,
-                                        icon: const Icon(Icons.clear, size: 16),
-                                        label: Text(
-                                          context.translate('clear_filters'),
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
                               ],
                             ),
                           ),
                         ),
-
-                        // Transaction List
-                        if (!homeState.isLoading && homeState.error == null)
-                          SliverPadding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16.0,
-                            ),
-                            sliver: TransactionListSection(
-                              transactions:
-                                  homeState.dashboard?.recentTransactions ?? [],
+                        const Padding(
+                          padding: EdgeInsets.only(left: 20.0, bottom: 12.0),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.all(Radius.circular(16)),
+                            child: BottomActionButtons(),
+                          ),
+                        ),
+                      ],
+                    ),
+                    secondary: RefreshIndicator.adaptive(
+                      onRefresh: homeController.refreshDashboard,
+                      child: CustomScrollView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        slivers: [
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(0.0, 12.0, 20.0, 8.0),
+                              child: _TransactionsHeaderRow(
+                                hasActiveFilter:
+                                    homeState.selectedTypeFilter != null ||
+                                        homeState.selectedDateRange != null,
+                                onClearFilters: homeController.clearFilters,
+                              ),
                             ),
                           ),
-                      ],
+                          if (!homeState.isLoading && homeState.error == null)
+                            SliverPadding(
+                              padding: const EdgeInsets.only(right: 20.0, bottom: 20.0),
+                              sliver: TransactionListSection(
+                                transactions:
+                                    homeState.dashboard?.recentTransactions ?? [],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-
-                // 4. Fixed Bottom Buttons
-                const BottomActionButtons(),
               ],
             );
           },
@@ -283,13 +401,16 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 12,
                 children: [
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(100, 48),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
+                        horizontal: 20,
                         vertical: 12,
                       ),
                     ),
@@ -328,8 +449,9 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                   ),
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(100, 48),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
+                        horizontal: 20,
                         vertical: 12,
                       ),
                     ),
@@ -341,6 +463,24 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                     },
                     icon: const Icon(Icons.table_view),
                     label: Text(context.translate('excel')),
+                  ),
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size(100, 48),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                    ),
+                    onPressed: () async {
+                      Navigator.pop(context);
+                      await homeController.exportCsv(
+                        dashboard.recentTransactions,
+                        dashboard.currentAccount?.name ?? 'Wallet',
+                      );
+                    },
+                    icon: const Icon(Icons.text_snippet_outlined),
+                    label: const Text('CSV'),
                   ),
                 ],
               ),
@@ -360,6 +500,10 @@ class SyncIndicator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (status == HomeSyncStatus.offline) {
+      return const SizedBox.shrink();
+    }
+
     Color color;
     String label;
 
@@ -373,9 +517,7 @@ class SyncIndicator extends StatelessWidget {
         label = context.translate('syncing');
         break;
       case HomeSyncStatus.offline:
-        color = Colors.orange;
-        label = context.translate('offline');
-        break;
+        return const SizedBox.shrink();
       case HomeSyncStatus.failed:
         color = Colors.red;
         label = context.translate('sync_failed');
@@ -398,35 +540,6 @@ class SyncIndicator extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-// Offline Banner
-class OfflineBanner extends StatelessWidget {
-  const OfflineBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Container(
-      color: colorScheme.error,
-      padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 16.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.wifi_off_outlined, color: colorScheme.onError, size: 16),
-          const SizedBox(width: 8),
-          Text(
-            context.translate('offline_mode_banner'),
-            style: TextStyle(
-              color: colorScheme.onError,
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -480,10 +593,14 @@ class DateSection extends ConsumerWidget {
                   context: context,
                   firstDate: DateTime(2020),
                   lastDate: DateTime(2100),
-                  initialDateRange: currentRange,
+                  initialDateRange: currentRange != null
+                      ? DateTimeRange(start: currentRange.start, end: currentRange.end)
+                      : null,
                 );
                 if (picked != null) {
-                  homeController.setCustomDateRange(picked);
+                  homeController.setCustomDateRange(
+                    DateRange(start: picked.start, end: picked.end),
+                  );
                 }
               },
               icon: const Icon(Icons.calendar_today_outlined, size: 20),
@@ -681,14 +798,63 @@ class CardWidget extends StatelessWidget {
     );
 
     if (onTap != null) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: cardContent,
+      return Semantics(
+        button: true,
+        selected: isActive,
+        label: '$title filter card, ${AppFormatter.formatCurrency(amount)}, $count transactions',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: cardContent,
+          ),
+        ),
       );
     }
 
-    return cardContent;
+    return Semantics(
+      label: '$title overview, ${AppFormatter.formatCurrency(amount)}, $count transactions',
+      child: cardContent,
+    );
+  }
+}
+
+class _TransactionsHeaderRow extends StatelessWidget {
+  final bool hasActiveFilter;
+  final VoidCallback onClearFilters;
+
+  const _TransactionsHeaderRow({
+    required this.hasActiveFilter,
+    required this.onClearFilters,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          context.translate('transactions'),
+          style: const TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        if (hasActiveFilter)
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+            ),
+            onPressed: onClearFilters,
+            icon: const Icon(Icons.clear, size: 16),
+            label: Text(
+              context.translate('clear_filters'),
+              style: const TextStyle(fontSize: 12),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -765,7 +931,9 @@ class TransactionTile extends ConsumerWidget {
                           ? transaction.title
                           : (transaction.description.isNotEmpty
                                 ? transaction.description
-                                : 'UPI'),
+                                : (transaction.category.isNotEmpty
+                                      ? transaction.category
+                                      : 'UPI')),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 14,
@@ -774,17 +942,20 @@ class TransactionTile extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      transaction.category,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.secondary,
-                        fontWeight: FontWeight.w500,
+                    if (transaction.title.isNotEmpty ||
+                        transaction.description.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        transaction.category,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Theme.of(context).colorScheme.secondary,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       '${AppFormatter.formatDate(transaction.date)} • ${AppFormatter.formatTime(transaction.date)}',
@@ -974,11 +1145,13 @@ class LoadingSkeleton extends StatelessWidget {
 class ErrorStateView extends StatelessWidget {
   final String errorMessage;
   final VoidCallback onRetry;
+  final VoidCallback? onContinueOffline;
 
   const ErrorStateView({
     super.key,
     required this.errorMessage,
     required this.onRetry,
+    this.onContinueOffline,
   });
 
   @override
@@ -1003,9 +1176,7 @@ class ErrorStateView extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 TextButton(
-                  onPressed: () {
-                    // Continue Offline by clear state errors
-                  },
+                  onPressed: onContinueOffline,
                   child: Text(context.translate('continue_offline')),
                 ),
               ],
@@ -1017,83 +1188,94 @@ class ErrorStateView extends StatelessWidget {
   }
 }
 
-// Bottom Action Buttons (Fixed, Cash In / Cash Out)
+// Bottom Action Buttons (Widget-Style Income / Expense Bar)
 class BottomActionButtons extends ConsumerWidget {
   const BottomActionButtons({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentAccountUuid = ref.watch(currentAccountProvider);
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Material(
-      elevation: 8,
-      color: Theme.of(context).cardColor,
-      child: Container(
-        padding: const EdgeInsets.all(16.0),
-        child: Row(
-          children: [
-            // Cash In Button (Income)
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.income,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AddEditTransactionScreen(
-                        initialType: 'income',
-                        initialAccountId: currentAccountUuid,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.arrow_upward),
-                label: Text(
-                  context.translate('cash_in'),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Cash Out Button (Expense)
-            Expanded(
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.expense,
-                  foregroundColor: Theme.of(context).colorScheme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => AddEditTransactionScreen(
-                        initialType: 'expense',
-                        initialAccountId: currentAccountUuid,
-                      ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.arrow_downward),
-                label: Text(
-                  context.translate('cash_out'),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-            ),
-          ],
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: isDark ? AppColors.widgetDarkBorder : AppColors.widgetBorder,
+            width: 1,
+          ),
         ),
+      ),
+      padding: const EdgeInsets.all(14.0),
+      child: Row(
+        children: [
+          // Income Button (Widget Green #16A34A)
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                elevation: 0,
+                backgroundColor: AppColors.income,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AddEditTransactionScreen(
+                      initialType: 'income',
+                      initialAccountId: currentAccountUuid,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.arrow_upward),
+              label: Text(
+                context.translate('income'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+
+          // Expense Button (Widget Red #DC2626)
+          Expanded(
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                elevation: 0,
+                backgroundColor: AppColors.expense,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => AddEditTransactionScreen(
+                      initialType: 'expense',
+                      initialAccountId: currentAccountUuid,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.arrow_downward),
+              label: Text(
+                context.translate('expense'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1168,8 +1350,8 @@ class DeleteTransactionDialog extends StatelessWidget {
 }
 
 class _AccountSwitcherWidget extends ConsumerWidget {
-  final AccountModel? currentAccount;
-  final List<AccountModel> accounts;
+  final AccountEntity? currentAccount;
+  final List<AccountEntity> accounts;
 
   const _AccountSwitcherWidget({
     required this.currentAccount,
@@ -1224,8 +1406,8 @@ class _AccountSwitcherWidget extends ConsumerWidget {
   void _openAccountSwitcher(
     BuildContext context,
     WidgetRef ref,
-    List<AccountModel> accounts,
-    AccountModel? currentAccount,
+    List<AccountEntity> accounts,
+    AccountEntity? currentAccount,
   ) {
     showModalBottomSheet(
       context: context,
@@ -1243,8 +1425,8 @@ class _AccountSwitcherWidget extends ConsumerWidget {
 }
 
 class _AccountSwitcherBottomSheet extends ConsumerWidget {
-  final List<AccountModel> accounts;
-  final AccountModel? currentAccount;
+  final List<AccountEntity> accounts;
+  final AccountEntity? currentAccount;
 
   const _AccountSwitcherBottomSheet({
     required this.accounts,
@@ -1403,34 +1585,4 @@ class _AccountSwitcherBottomSheet extends ConsumerWidget {
       ),
     );
   }
-}
-
-void _showMigrationDialog(BuildContext context, WidgetRef ref) {
-  showDialog(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('Sync Existing Data?'),
-        content: const Text(
-          'You already have local transactions. Would you like to upload them to your cloud backup?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-            },
-            child: const Text('Skip'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              await ref.read(authProvider.notifier).migrateGuestData();
-            },
-            child: const Text('Sync'),
-          ),
-        ],
-      );
-    },
-  );
 }

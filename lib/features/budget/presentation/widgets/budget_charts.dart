@@ -68,11 +68,14 @@ class BudgetPieChart extends StatelessWidget {
 
     return Column(
       children: [
-        SizedBox(
-          height: size,
-          width: size,
-          child: CustomPaint(
-            painter: _PiePainter(data.values.toList(), colors),
+        Semantics(
+          label: 'Budget allocation pie chart across ${data.length} categories',
+          child: SizedBox(
+            height: size,
+            width: size,
+            child: CustomPaint(
+              painter: _PiePainter(data.values.toList(), colors),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -130,5 +133,6 @@ class _PiePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _PiePainter oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.colors != colors;
 }

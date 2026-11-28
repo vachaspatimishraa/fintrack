@@ -22,7 +22,16 @@ class SettingsController {
   Future<void> toggleAppLock(bool enabled) async => _repository.updateAppLock(enabled);
   Future<void> toggleBiometricEnabled(bool enabled) async => _repository.updateBiometric(enabled);
   Future<void> setPin(String pin) async => _repository.updatePin(pin);
+  Future<bool> verifyPin(String pin) async => _repository.verifyPin(pin);
   Future<void> removePin() async => _repository.removePin();
+  Future<String> generateRecoveryKey() async => _repository.generateAndSaveRecoveryKey();
+  Future<bool> hasRecoveryKey() async => _repository.hasRecoveryKey();
+  Future<bool> verifyRecoveryKey(String key) async => _repository.verifyRecoveryKey(key);
+  Future<void> setSecurityQuestion(String question, String answer) async =>
+      _repository.setSecurityQuestion(question, answer);
+  Future<String?> getSecurityQuestion() async => _repository.getSecurityQuestion();
+  Future<bool> verifySecurityAnswer(String answer) async => _repository.verifySecurityAnswer(answer);
+  Future<void> clearRecoveryBackup() async => _repository.clearRecoveryBackup();
   Future<void> updateSessionTimeout(String timeout) async => _repository.updateSessionTimeout(timeout);
   Future<void> toggleHideAccountBalances(bool enabled) async => _repository.updateHideAccountBalances(enabled);
   Future<void> toggleHideDashboardAmounts(bool enabled) async => _repository.updateHideDashboardAmounts(enabled);

@@ -6,7 +6,7 @@ import 'package:fintrack/features/auth/presentation/controllers/auth_controller.
 import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
-import 'package:fintrack/shared/widgets/offline_banner.dart';
+import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 import 'package:fintrack/features/settings/presentation/screens/appearance_screen.dart';
 import 'package:fintrack/features/settings/presentation/screens/localization_screen.dart';
@@ -29,33 +29,12 @@ class SettingsScreen extends ConsumerWidget {
         title: Text(context.translate('settings')),
       ),
       body: SafeArea(
-        child: settingsAsync.when(
+        child: AdaptiveCenteredBody(
+          maxWidth: 760,
+          child: settingsAsync.when(
           data: (settings) => ListView(
             padding: const EdgeInsets.all(16.0),
             children: [
-              const SizedBox(height: 8),
-              Center(
-                child: Column(
-                  children: [
-                    Image.asset(
-                      'assets/images/logo.png',
-                      height: 48,
-                      width: 48,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      context.translate('app_title'),
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-              OfflineBanner(message: context.translate('settings_managed_locally')),
-              const SizedBox(height: 16),
               _buildProfileCard(context, ref, user, authState.status),
               const SizedBox(height: 24),
               _buildSectionTitle(context, context.translate('appearance')),
@@ -78,12 +57,16 @@ class SettingsScreen extends ConsumerWidget {
                 _buildDeveloperCard(context),
                 const SizedBox(height: 16),
               ],
-              _buildLogoutButton(context, ref),
-              const SizedBox(height: 48),
+              if (authState.status == AuthStatus.authenticated) ...[
+                _buildLogoutButton(context, ref),
+                const SizedBox(height: 48),
+              ] else
+                const SizedBox(height: 24),
             ],
           ),
           loading: () => const Center(child: CircularProgressIndicator.adaptive()),
           error: (err, _) => Center(child: Text('${context.translate('error')}: $err')),
+        ),
         ),
       ),
     );
@@ -145,17 +128,10 @@ class SettingsScreen extends ConsumerWidget {
       final avatarUrl = user?.userMetadata?['avatar_url'] ?? user?.userMetadata?['picture'];
 
       final syncState = ref.watch(syncStatusProvider);
-      final isConnected = ref.watch(connectivityStreamProvider).value ?? true;
 
-      String syncStatusText = 'Synced';
-      Color syncColor = Colors.green;
-      if (!isConnected) {
-        syncStatusText = 'Offline';
-        syncColor = Colors.red;
-      } else if (syncState.isSyncing) {
-        syncStatusText = 'Syncing...';
-        syncColor = Colors.amber;
-      }
+      final String syncStatusText =
+          syncState.isSyncing ? 'Syncing...' : 'Cloud Backup Active';
+      final Color syncColor = syncState.isSyncing ? Colors.amber : Colors.green;
 
       final lastSyncStr = syncState.lastSyncTime != null 
           ? AppFormatter.formatFriendlyDateTime(syncState.lastSyncTime!) 
@@ -201,7 +177,7 @@ class SettingsScreen extends ConsumerWidget {
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          '$syncStatusText • Cloud Sync Enabled',
+                          syncStatusText,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,

@@ -2,7 +2,7 @@ import 'package:fintrack/features/goals/domain/repositories/goals_remote_datasou
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class GoalsRemoteDatasourceImpl implements GoalsRemoteDatasource {
-  final SupabaseClient supabase;
+  final SupabaseClient? supabase;
 
   GoalsRemoteDatasourceImpl(this.supabase);
 

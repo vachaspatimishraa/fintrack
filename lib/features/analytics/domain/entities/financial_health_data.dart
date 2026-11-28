@@ -1,3 +1,5 @@
+import 'package:fintrack/core/utils/collection_equality.dart';
+
 class HealthBreakdown {
   final double savingsScore;
   final double budgetScore;
@@ -23,6 +25,46 @@ class HealthBreakdown {
         incomeScore: 0.0,
         consistencyScore: 0.0,
       );
+
+  HealthBreakdown copyWith({
+    double? savingsScore,
+    double? budgetScore,
+    double? cashFlowScore,
+    double? expenseScore,
+    double? incomeScore,
+    double? consistencyScore,
+  }) {
+    return HealthBreakdown(
+      savingsScore: savingsScore ?? this.savingsScore,
+      budgetScore: budgetScore ?? this.budgetScore,
+      cashFlowScore: cashFlowScore ?? this.cashFlowScore,
+      expenseScore: expenseScore ?? this.expenseScore,
+      incomeScore: incomeScore ?? this.incomeScore,
+      consistencyScore: consistencyScore ?? this.consistencyScore,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is HealthBreakdown &&
+        other.savingsScore == savingsScore &&
+        other.budgetScore == budgetScore &&
+        other.cashFlowScore == cashFlowScore &&
+        other.expenseScore == expenseScore &&
+        other.incomeScore == incomeScore &&
+        other.consistencyScore == consistencyScore;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        savingsScore,
+        budgetScore,
+        cashFlowScore,
+        expenseScore,
+        incomeScore,
+        consistencyScore,
+      );
 }
 
 class HistoricalHealthScore {
@@ -45,6 +87,54 @@ class HistoricalHealthScore {
     required this.incomeScore,
     required this.consistencyScore,
   });
+
+  HistoricalHealthScore copyWith({
+    DateTime? date,
+    double? overallScore,
+    double? savingsScore,
+    double? budgetScore,
+    double? cashFlowScore,
+    double? expenseScore,
+    double? incomeScore,
+    double? consistencyScore,
+  }) {
+    return HistoricalHealthScore(
+      date: date ?? this.date,
+      overallScore: overallScore ?? this.overallScore,
+      savingsScore: savingsScore ?? this.savingsScore,
+      budgetScore: budgetScore ?? this.budgetScore,
+      cashFlowScore: cashFlowScore ?? this.cashFlowScore,
+      expenseScore: expenseScore ?? this.expenseScore,
+      incomeScore: incomeScore ?? this.incomeScore,
+      consistencyScore: consistencyScore ?? this.consistencyScore,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is HistoricalHealthScore &&
+        other.date == date &&
+        other.overallScore == overallScore &&
+        other.savingsScore == savingsScore &&
+        other.budgetScore == budgetScore &&
+        other.cashFlowScore == cashFlowScore &&
+        other.expenseScore == expenseScore &&
+        other.incomeScore == incomeScore &&
+        other.consistencyScore == consistencyScore;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        date,
+        overallScore,
+        savingsScore,
+        budgetScore,
+        cashFlowScore,
+        expenseScore,
+        incomeScore,
+        consistencyScore,
+      );
 }
 
 class FinancialHealthReport {
@@ -83,5 +173,61 @@ class FinancialHealthReport {
         recommendations: const [],
         historicalScores: const [],
         isEmpty: true,
+      );
+
+  FinancialHealthReport copyWith({
+    double? overallScore,
+    String? rating,
+    String? ratingDescription,
+    String? improvementAdvice,
+    HealthBreakdown? breakdown,
+    List<String>? strengths,
+    List<String>? weaknesses,
+    List<String>? recommendations,
+    List<HistoricalHealthScore>? historicalScores,
+    bool? isEmpty,
+  }) {
+    return FinancialHealthReport(
+      overallScore: overallScore ?? this.overallScore,
+      rating: rating ?? this.rating,
+      ratingDescription: ratingDescription ?? this.ratingDescription,
+      improvementAdvice: improvementAdvice ?? this.improvementAdvice,
+      breakdown: breakdown ?? this.breakdown,
+      strengths: strengths ?? this.strengths,
+      weaknesses: weaknesses ?? this.weaknesses,
+      recommendations: recommendations ?? this.recommendations,
+      historicalScores: historicalScores ?? this.historicalScores,
+      isEmpty: isEmpty ?? this.isEmpty,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is FinancialHealthReport &&
+        other.overallScore == overallScore &&
+        other.rating == rating &&
+        other.ratingDescription == ratingDescription &&
+        other.improvementAdvice == improvementAdvice &&
+        other.breakdown == breakdown &&
+        listEquals(other.strengths, strengths) &&
+        listEquals(other.weaknesses, weaknesses) &&
+        listEquals(other.recommendations, recommendations) &&
+        listEquals(other.historicalScores, historicalScores) &&
+        other.isEmpty == isEmpty;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+        overallScore,
+        rating,
+        ratingDescription,
+        improvementAdvice,
+        breakdown,
+        Object.hashAll(strengths),
+        Object.hashAll(weaknesses),
+        Object.hashAll(recommendations),
+        Object.hashAll(historicalScores),
+        isEmpty,
       );
 }

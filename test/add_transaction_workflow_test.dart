@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/transactions/presentation/screens/add_edit_transaction_screen.dart';
 import 'package:fintrack/features/accounts/providers/account_provider.dart';
-import 'package:fintrack/core/database/isar/collections/account_model.dart';
+import 'package:fintrack/features/accounts/domain/entities/account_entity.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
 import 'package:fintrack/features/settings/providers/settings_provider.dart';
 
@@ -75,10 +75,14 @@ void main() {
   });
 
   testWidgets('AddEditTransactionScreen displays properly when accounts exist', (WidgetTester tester) async {
-    final account = AccountModel()
-      ..uuid = 'acc-111'
-      ..name = 'Test Wallet'
-      ..balance = 1000.0;
+    final now = DateTime(2026, 1, 1);
+    final account = AccountEntity(
+      uuid: 'acc-111',
+      name: 'Test Wallet',
+      balance: 1000.0,
+      createdAt: now,
+      updatedAt: now,
+    );
 
     await tester.pumpWidget(
       ProviderScope(
@@ -102,10 +106,14 @@ void main() {
   });
 
   testWidgets('AddEditTransactionScreen resets form to blank when Add Another is tapped after edit', (WidgetTester tester) async {
-    final account = AccountModel()
-      ..uuid = 'acc-111'
-      ..name = 'Test Wallet'
-      ..balance = 1000.0;
+    final now = DateTime(2026, 1, 1);
+    final account = AccountEntity(
+      uuid: 'acc-111',
+      name: 'Test Wallet',
+      balance: 1000.0,
+      createdAt: now,
+      updatedAt: now,
+    );
 
     final fakeRepo = FakeTransactionRepo();
     final initialTx = TransactionEntity(

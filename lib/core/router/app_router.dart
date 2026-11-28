@@ -7,6 +7,13 @@ import 'package:fintrack/features/auth/presentation/screens/login_screen.dart';
 import 'package:fintrack/features/home/presentation/screens/home_screen.dart';
 import 'package:fintrack/features/onboarding/presentation/screens/onboarding_screen.dart';
 import 'package:fintrack/features/accounts/presentation/screens/create_account_screen.dart';
+import 'package:fintrack/features/accounts/presentation/screens/account_list_screen.dart';
+import 'package:fintrack/features/transactions/presentation/screens/transactions_screen.dart';
+import 'package:fintrack/features/analytics/presentation/screens/analytics_screen.dart';
+import 'package:fintrack/features/budget/presentation/screens/budget_dashboard_screen.dart';
+import 'package:fintrack/features/goals/presentation/screens/goals_screen.dart';
+import 'package:fintrack/features/reports/presentation/screens/report_history_screen.dart';
+import 'package:fintrack/features/settings/presentation/screens/settings_screen.dart';
 import 'package:fintrack/core/constants/routes.dart';
 import 'package:fintrack/core/router/route_names.dart';
 
@@ -67,6 +74,41 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.createWallet,
         name: RouteNames.createWallet,
         builder: (context, state) => const CreateAccountScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.transactions,
+        name: RouteNames.transactions,
+        builder: (context, state) => const TransactionsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.accounts,
+        name: RouteNames.accounts,
+        builder: (context, state) => const AccountListScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.analytics,
+        name: RouteNames.analytics,
+        builder: (context, state) => const AnalyticsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.budgets,
+        name: RouteNames.budgets,
+        builder: (context, state) => const BudgetDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.goals,
+        name: RouteNames.goals,
+        builder: (context, state) => const GoalsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.reports,
+        name: RouteNames.reports,
+        builder: (context, state) => const ReportHistoryScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.settings,
+        name: RouteNames.settings,
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );
