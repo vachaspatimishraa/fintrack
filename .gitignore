@@ -75,3 +75,7 @@ build/
 # Generated
 *.apk
 *.aab
+
+# AI assistant instructions (local only)
+.agent/
+.agents/
