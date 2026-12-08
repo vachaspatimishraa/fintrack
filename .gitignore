@@ -33,6 +33,8 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+frontend/coverage/
+frontend/build/
 
 # Symbolication related
 app.*.symbols
@@ -44,12 +46,16 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+frontend/android/app/debug
+frontend/android/app/profile
+frontend/android/app/release
 # Environment
 .env
 .env.*
 
 # Android signing
 android/local.properties
+frontend/android/local.properties
 key.properties
 **/key.properties
 *.jks

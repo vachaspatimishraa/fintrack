@@ -1,0 +1,419 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { buildApp } from '../src/app.js';
+import { loadEnv } from '../src/config/env.js';
+import type { GoogleTokenVerifier, VerifiedGoogleIdentity } from '../src/services/google-verifier.js';
+import { OtpDeliveryService } from '../src/services/otp-delivery.js';
+import { MemoryFinTrackStore } from '../src/store/memory-store.js';
+import type { OtpChannel, OtpPurpose } from '../src/types/models.js';
+
+class FakeGoogleVerifier implements GoogleTokenVerifier {
+  async verifyIdToken(idToken: string): Promise<VerifiedGoogleIdentity> {
+    if (idToken === 'valid-google-token') {
+      return {
+        sub: 'google-sub-12345',
+        email: 'tester@elvyntra.com',
+        emailVerified: true,
+        name: 'Elvyntra Tester',
+        picture: 'https://example.com/avatar.png',
+      };
+    }
+    throw new Error('Bad Google token');
+  }
+}
+
+class CapturingOtpDelivery extends OtpDeliveryService {
+  readonly sent: Array<{
+    channel: OtpChannel;
+    target: string;
+    purpose: OtpPurpose;
+    code: string;
+  }> = [];
+
+  override async sendOtp(
+    channel: OtpChannel,
+    target: string,
+    purpose: OtpPurpose,
+    code: string,
+  ) {
+    this.sent.push({ channel, target, purpose, code });
+    return { deliveredVia: 'dev_log' as const };
+  }
+}
+
+async function setupTestApp() {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fintrack-receipts-'));
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    APP_BASE_URL: 'http://127.0.0.1:8080',
+    JWT_ACCESS_SECRET: 'test-access-secret-value-at-least-32-chars',
+    JWT_REFRESH_SECRET: 'test-refresh-secret-value-at-least-32-chars',
+    RECEIPT_SIGNING_SECRET: 'test-receipt-secret-value-at-least-32-chars',
+    STORAGE_MODE: 'local',
+    LOCAL_UPLOAD_DIR: uploadDir,
+  });
+  const store = new MemoryFinTrackStore();
+  const otpDelivery = new CapturingOtpDelivery(env);
+  const app = await buildApp({
+    env,
+    store,
+    googleVerifier: new FakeGoogleVerifier(),
+    otpDelivery,
+  });
+
+  return { app, store, otpDelivery, uploadDir };
+}
+
+test('Email + Phone + Password registration with Email OTP, Password Login, and Forgot/Reset Password via Email OTP', async () => {
+  const { app, otpDelivery } = await setupTestApp();
+
+  // 0. Phone OTP requests and login-purpose OTP requests are rejected
+  const rejectedPhoneOtp = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'phone',
+      target: '+91 98765 43210',
+      purpose: 'signup',
+    },
+  });
+  assert.equal(rejectedPhoneOtp.statusCode, 400);
+
+  const rejectedLoginOtp = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'aarav@elvyntra.com',
+      purpose: 'login',
+    },
+  });
+  assert.equal(rejectedLoginOtp.statusCode, 400);
+
+  // 1. Request signup OTP on email address
+  const otpReq = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'Aarav@Elvyntra.com',
+      purpose: 'signup',
+    },
+  });
+  assert.equal(otpReq.statusCode, 200);
+  const sentSignup = otpDelivery.sent.at(-1)!;
+  assert.equal(sentSignup.channel, 'email');
+  assert.equal(sentSignup.target, 'aarav@elvyntra.com');
+
+  // 2. Register user with email + phone + password + verified email OTP
+  const registerRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/register',
+    payload: {
+      displayName: 'Aarav Sharma',
+      email: 'aarav@elvyntra.com',
+      phone: '+919876543210',
+      password: 'StrongPassword123!',
+      otpChannel: 'email',
+      otpCode: sentSignup.code,
+    },
+  });
+  assert.equal(registerRes.statusCode, 201);
+  const regJson = registerRes.json();
+  assert.equal(regJson.user.email, 'aarav@elvyntra.com');
+  assert.equal(regJson.user.phone, '+919876543210');
+  assert.equal(regJson.user.emailVerified, true);
+  assert.ok(regJson.accessToken);
+  assert.ok(regJson.refreshToken);
+
+  // 3. Login with email & password
+  const loginRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    payload: {
+      identifier: 'aarav@elvyntra.com',
+      password: 'StrongPassword123!',
+    },
+  });
+  assert.equal(loginRes.statusCode, 200);
+  const oldRefresh = loginRes.json().refreshToken as string;
+
+  // 4. Forgot password using email OTP -> Reset password
+  const forgotRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/password/forgot',
+    payload: {
+      channel: 'email',
+      target: 'aarav@elvyntra.com',
+    },
+  });
+  assert.equal(forgotRes.statusCode, 200);
+  const resetOtp = otpDelivery.sent.at(-1)!;
+  assert.equal(resetOtp.channel, 'email');
+  assert.equal(resetOtp.purpose, 'reset_password');
+
+  const resetRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/password/reset',
+    payload: {
+      channel: 'email',
+      target: 'aarav@elvyntra.com',
+      otpCode: resetOtp.code,
+      newPassword: 'UpdatedPassword456!',
+    },
+  });
+  assert.equal(resetRes.statusCode, 200);
+
+  // Old refresh token is revoked after password reset
+  const staleRefreshRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/refresh',
+    payload: { refreshToken: oldRefresh },
+  });
+  assert.equal(staleRefreshRes.statusCode, 401);
+
+  // New password works
+  const newLoginRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    payload: {
+      identifier: '+919876543210',
+      password: 'UpdatedPassword456!',
+    },
+  });
+  assert.equal(newLoginRes.statusCode, 200);
+
+  await app.close();
+});
+
+test('Passwordless Email OTP signup & login, Google login + account link, Refresh rotation, Delta Sync, Receipt storage, and Account Deletion', async () => {
+  const { app, otpDelivery, uploadDir } = await setupTestApp();
+
+  // 1. Passwordless signup with Email OTP
+  await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'tester@elvyntra.com',
+      purpose: 'signup',
+    },
+  });
+  const emailSignupCode = otpDelivery.sent.at(-1)!.code;
+  const verifySignup = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/verify',
+    payload: {
+      channel: 'email',
+      target: 'tester@elvyntra.com',
+      purpose: 'signup',
+      otpCode: emailSignupCode,
+      displayName: 'Elvyntra Tester',
+    },
+  });
+  assert.equal(verifySignup.statusCode, 200);
+  const originalUserId = verifySignup.json().user.id as string;
+
+  // 2. Google login matches same verified email and preserves original user ID
+  const googleLogin = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/google',
+    payload: { idToken: 'valid-google-token' },
+  });
+  assert.equal(googleLogin.statusCode, 200);
+  const { accessToken, refreshToken, user } = googleLogin.json();
+  assert.equal(user.id, originalUserId);
+
+  // 3. Refresh token rotation
+  const refreshed = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/refresh',
+    payload: { refreshToken },
+  });
+  assert.equal(refreshed.statusCode, 200);
+  const nextAccess = refreshed.json().accessToken as string;
+  assert.notEqual(refreshed.json().refreshToken, refreshToken);
+
+  // 4. Push sync batch (account + transaction) then pull delta
+  const now = new Date().toISOString();
+  const pushRes = await app.inject({
+    method: 'POST',
+    url: '/v1/sync/push',
+    headers: { authorization: `Bearer ${nextAccess}` },
+    payload: {
+      accounts: [
+        {
+          id: 'acc-1',
+          name: 'Main Wallet',
+          type: 'Bank',
+          balance: 2500,
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+      transactions: [
+        {
+          id: 'tx-1',
+          account_id: 'acc-1',
+          type: 'expense',
+          category_id: 'food',
+          category: 'Food',
+          amount: 120,
+          title: 'Lunch',
+          description: '',
+          currency: 'INR',
+          payment_method: 'UPI',
+          transaction_date: '2026-12-08',
+          transaction_time: '12:30:00',
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+    },
+  });
+  assert.equal(pushRes.statusCode, 200);
+
+  const pullRes = await app.inject({
+    method: 'GET',
+    url: '/v1/sync/pull',
+    headers: { authorization: `Bearer ${nextAccess}` },
+  });
+  assert.equal(pullRes.statusCode, 200);
+  assert.equal(pullRes.json().accounts.length, 1);
+  assert.equal(pullRes.json().transactions.length, 1);
+
+  // 5. Receipt presign -> upload binary -> download via signed URL
+  const presignRes = await app.inject({
+    method: 'POST',
+    url: '/v1/receipts/presign-upload',
+    headers: { authorization: `Bearer ${nextAccess}` },
+    payload: {
+      accountId: 'acc-1',
+      year: '2026',
+      month: 'December',
+      transactionUuid: 'tx-1',
+      ext: 'jpg',
+    },
+  });
+  assert.equal(presignRes.statusCode, 200);
+  const { key, downloadUrl } = presignRes.json();
+
+  const uploadRes = await app.inject({
+    method: 'PUT',
+    url: `/v1/receipts/upload?key=${encodeURIComponent(key)}`,
+    headers: {
+      authorization: `Bearer ${nextAccess}`,
+      'content-type': 'image/jpeg',
+    },
+    payload: Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x01, 0x02]),
+  });
+  assert.equal(uploadRes.statusCode, 200);
+
+  const parsedDownload = new URL(downloadUrl as string);
+  const fetchReceipt = await app.inject({
+    method: 'GET',
+    url: `${parsedDownload.pathname}${parsedDownload.search}`,
+  });
+  assert.equal(fetchReceipt.statusCode, 200);
+  assert.equal(fetchReceipt.headers['content-type'], 'image/jpeg');
+
+  // 5b. Syncing a signed receipt URL normalizes it to durable receipt-key:// in storage
+  // and hydrates it into a freshly signed URL on pull & REST reads.
+  const txSyncRes = await app.inject({
+    method: 'POST',
+    url: '/v1/sync/push',
+    headers: { authorization: `Bearer ${nextAccess}` },
+    payload: {
+      transactions: [
+        {
+          id: 'tx-1',
+          account_id: 'acc-1',
+          type: 'expense',
+          category_id: 'food',
+          category: 'Food',
+          amount: 120,
+          title: 'Lunch',
+          description: '',
+          currency: 'INR',
+          payment_method: 'UPI',
+          receipt_url: downloadUrl,
+          transaction_date: '2026-12-08',
+          transaction_time: '12:30:00',
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+    },
+  });
+  assert.equal(txSyncRes.statusCode, 200);
+
+  const listTxRes = await app.inject({
+    method: 'GET',
+    url: '/v1/data/transactions',
+    headers: { authorization: `Bearer ${nextAccess}` },
+  });
+  assert.equal(listTxRes.statusCode, 200);
+  const hydratedUrl = listTxRes.json().items[0].receipt_url as string;
+  assert.ok(hydratedUrl.includes('/v1/receipts/file?key='));
+  assert.ok(hydratedUrl.includes('sig='));
+
+  const pullTxRes = await app.inject({
+    method: 'GET',
+    url: '/v1/sync/pull',
+    headers: { authorization: `Bearer ${nextAccess}` },
+  });
+  assert.equal(pullTxRes.statusCode, 200);
+  const pulledUrl = pullTxRes.json().transactions[0].receipt_url as string;
+  const parsedPulled = new URL(pulledUrl);
+  const fetchHydrated = await app.inject({
+    method: 'GET',
+    url: `${parsedPulled.pathname}${parsedPulled.search}`,
+  });
+  assert.equal(fetchHydrated.statusCode, 200);
+
+  // 6. Account deletion cascades database records and receipts
+  const delRes = await app.inject({
+    method: 'DELETE',
+    url: '/v1/account',
+    headers: { authorization: `Bearer ${nextAccess}` },
+  });
+  assert.equal(delRes.statusCode, 200);
+
+  const meAfterDelete = await app.inject({
+    method: 'GET',
+    url: '/v1/auth/me',
+    headers: { authorization: `Bearer ${nextAccess}` },
+  });
+  assert.equal(meAfterDelete.statusCode, 404);
+
+  await fs.rm(uploadDir, { recursive: true, force: true });
+  await app.close();
+});
+
+test('MemoryFinTrackStore.open persists users and synced tables across restarts', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'fintrack-store-'));
+  const snapshotPath = path.join(dir, 'local-store.json');
+
+  const first = await MemoryFinTrackStore.open(snapshotPath);
+  const createdUser = await first.createUser({
+    email: 'persist@elvyntra.com',
+    displayName: 'Persist User',
+    emailVerified: true,
+  });
+  await first.pushSyncBatch(createdUser.id, {
+    accounts: [{ id: 'acc-p1', name: 'Local Wallet', type: 'Cash', balance: 500 }],
+  });
+
+  const reopened = await MemoryFinTrackStore.open(snapshotPath);
+  const foundUser = await reopened.findUserByEmail('persist@elvyntra.com');
+  assert.ok(foundUser);
+  assert.equal(foundUser.id, createdUser.id);
+  const pulled = await reopened.pullSyncDelta(createdUser.id, null);
+  assert.equal(pulled.accounts.length, 1);
+  assert.equal(pulled.accounts[0].name, 'Local Wallet');
+
+  await fs.rm(dir, { recursive: true, force: true });
+});

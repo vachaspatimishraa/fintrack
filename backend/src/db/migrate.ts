@@ -1,0 +1,30 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { loadDefaultBackendEnvFiles, loadEnv } from '../config/env.js';
+
+const { Pool } = pg;
+
+export async function runMigrations(databaseUrl: string): Promise<void> {
+  const pool = new Pool({ connectionString: databaseUrl });
+  try {
+    const dir = path.dirname(fileURLToPath(import.meta.url));
+    const sqlPath = path.resolve(dir, '../../sql/001_init.sql');
+    const sql = await fs.readFile(sqlPath, 'utf8');
+    await pool.query(sql);
+  } finally {
+    await pool.end();
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  loadDefaultBackendEnvFiles();
+  const env = loadEnv();
+  if (!env.DATABASE_URL) {
+    console.error('DATABASE_URL must be set to run migrations.');
+    process.exit(1);
+  }
+  await runMigrations(env.DATABASE_URL);
+  console.info('FinTrack database schema migration completed.');
+}
