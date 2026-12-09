@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:fintrack/core/constants/routes.dart';
 import 'package:fintrack/core/utils/translations.dart';
 import 'package:fintrack/core/utils/formatter.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
@@ -112,9 +114,18 @@ class SettingsScreen extends ConsumerWidget {
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => context.push(AppRoutes.login),
+                  icon: const Icon(Icons.login),
+                  label: const Text('Sign in / Create Account'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
                 child: OutlinedButton.icon(
                   onPressed: () => ref.read(authControllerProvider).loginWithGoogle(),
-                  icon: const Icon(Icons.login),
+                  icon: const Icon(Icons.account_circle_outlined),
                   label: const Text('Sign in with Google'),
                 ),
               ),

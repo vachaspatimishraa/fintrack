@@ -97,7 +97,12 @@ class AppNavigationDrawer extends ConsumerWidget {
 
     if (isGuest) {
       return InkWell(
-        onTap: isLoading ? null : () => authController.loginWithGoogle(),
+        onTap: isLoading
+            ? null
+            : () {
+                Navigator.of(context).pop();
+                context.push(AppRoutes.login);
+              },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
           child: Row(

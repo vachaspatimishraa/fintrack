@@ -41,8 +41,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         }
       }
 
-      if (status == AuthStatus.authenticated || status == AuthStatus.guest) {
+      if (status == AuthStatus.authenticated) {
         if (isLoggingIn || isOnboarding) {
+          return AppRoutes.home;
+        }
+      } else if (status == AuthStatus.guest) {
+        if (isOnboarding) {
           return AppRoutes.home;
         }
       }

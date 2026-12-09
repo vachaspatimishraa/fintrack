@@ -173,7 +173,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
             : const AuthState.unauthenticated();
         return;
       }
-      state = AuthState.unauthenticated(
+      state = AuthState(
+        status: prevState.status == AuthStatus.guest
+            ? AuthStatus.guest
+            : AuthStatus.unauthenticated,
         errorMessage: 'Google Sign-In failed: $msg',
       );
     }
@@ -183,6 +186,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String identifier,
     required String password,
   }) async {
+    final prevState = state;
     state = const AuthState.loading();
     try {
       final user = await _repository.loginWithPassword(
@@ -191,7 +195,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       await _handleAuthenticatedUser(user);
     } catch (e) {
-      state = AuthState.unauthenticated(errorMessage: e.toString());
+      state = AuthState(
+        status: prevState.status == AuthStatus.guest
+            ? AuthStatus.guest
+            : AuthStatus.unauthenticated,
+        errorMessage: e.toString(),
+      );
       rethrow;
     }
   }
@@ -216,6 +225,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String otpChannel,
     required String otpCode,
   }) async {
+    final prevState = state;
     state = const AuthState.loading();
     try {
       final user = await _repository.registerWithOtp(
@@ -228,7 +238,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       await _handleAuthenticatedUser(user);
     } catch (e) {
-      state = AuthState.unauthenticated(errorMessage: e.toString());
+      state = AuthState(
+        status: prevState.status == AuthStatus.guest
+            ? AuthStatus.guest
+            : AuthStatus.unauthenticated,
+        errorMessage: e.toString(),
+      );
       rethrow;
     }
   }
@@ -243,6 +258,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? phone,
     String? password,
   }) async {
+    final prevState = state;
     state = const AuthState.loading();
     try {
       final user = await _repository.verifyOtp(
@@ -257,7 +273,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
       );
       await _handleAuthenticatedUser(user);
     } catch (e) {
-      state = AuthState.unauthenticated(errorMessage: e.toString());
+      state = AuthState(
+        status: prevState.status == AuthStatus.guest
+            ? AuthStatus.guest
+            : AuthStatus.unauthenticated,
+        errorMessage: e.toString(),
+      );
       rethrow;
     }
   }

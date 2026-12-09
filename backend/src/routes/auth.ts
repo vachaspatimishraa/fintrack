@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AppEnv } from '../config/env.js';
 import { createRequireAuth } from '../middleware/auth.js';
 import type { GoogleTokenVerifier } from '../services/google-verifier.js';
-import type { OtpDeliveryService } from '../services/otp-delivery.js';
+import type { ImportantEmailEvent, OtpDeliveryService } from '../services/otp-delivery.js';
 import type { ReceiptStorageService } from '../services/receipt-storage.js';
 import type { FinTrackStore } from '../store/data-store.js';
 import {
@@ -101,6 +101,24 @@ export async function registerAuthRoutes(
   const { env, store, googleVerifier, otpDelivery, receiptStorage } = deps;
   const requireAuth = createRequireAuth(env);
 
+  const notifyImportantEmail = (
+    user: Pick<UserRecord, 'email' | 'displayName'>,
+    event: ImportantEmailEvent,
+    detail?: string,
+  ): void => {
+    if (!user.email) return;
+    void otpDelivery
+      .sendImportantEmail({
+        to: user.email,
+        displayName: user.displayName,
+        event,
+        detail,
+      })
+      .catch((err) => {
+        app.log.warn({ err, event }, 'Important email notification failed.');
+      });
+  };
+
   // 1. Google Sign-In
   app.post('/v1/auth/google', async (request, reply) => {
     const schema = z.object({ idToken: z.string().min(10) });
@@ -128,7 +146,9 @@ export async function registerAuthRoutes(
         }
       }
 
+      let isNewUser = false;
       if (!user) {
+        isNewUser = true;
         user = await store.createUser({
           email: identity.email,
           googleSub: identity.sub,
@@ -138,6 +158,12 @@ export async function registerAuthRoutes(
         });
       }
 
+      notifyImportantEmail(
+        user,
+        isNewUser ? 'welcome' : 'login_alert',
+        'Method: Google Sign-In',
+      );
+
       return reply.send(await issueSessionTokens(store, env, user));
     } catch (err) {
       return reply.code(401).send({
@@ -145,6 +171,49 @@ export async function registerAuthRoutes(
         message: err instanceof Error ? err.message : 'Google token verification failed.',
       });
     }
+  });
+
+  // 1b. Browser OAuth fragment relay for desktop Google Sign-In
+  app.get('/v1/auth/google/callback', async (_request, reply) => {
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline';",
+    );
+    reply.type('text/html; charset=utf-8');
+    return reply.send(`<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8"><title>FinTrack Google Sign-In</title></head>
+  <body style="font-family:sans-serif;text-align:center;padding:48px;color:#0f172a;">
+    <h2>Completing FinTrack Sign-In...</h2>
+    <p id="status">Redirecting back to FinTrack desktop app.</p>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        var query = new URLSearchParams(window.location.search);
+        var stateRaw = params.get('state') || query.get('state') || '';
+        var port = 0;
+        try {
+          var padded = stateRaw.replace(/-/g, '+').replace(/_/g, '/');
+          while (padded.length % 4) padded += '=';
+          var parsed = JSON.parse(atob(padded));
+          port = Number(parsed.port || 0);
+        } catch (e) {}
+        if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+          document.getElementById('status').textContent = 'Invalid OAuth callback state. You may close this tab.';
+          return;
+        }
+        var target = new URL('http://127.0.0.1:' + port + '/callback');
+        var idToken = params.get('id_token');
+        var err = params.get('error') || query.get('error');
+        var errDesc = params.get('error_description') || query.get('error_description');
+        if (idToken) target.searchParams.set('id_token', idToken);
+        if (stateRaw) target.searchParams.set('state', stateRaw);
+        if (err) target.searchParams.set('error', errDesc || err);
+        window.location.replace(target.toString());
+      })();
+    </script>
+  </body>
+</html>`);
   });
 
   // 2. Request OTP (Email only)
@@ -282,6 +351,8 @@ export async function registerAuthRoutes(
       phoneVerified: false,
     });
 
+    notifyImportantEmail(user, 'welcome');
+
     return reply.code(201).send(await issueSessionTokens(store, env, user));
   });
 
@@ -340,6 +411,7 @@ export async function registerAuthRoutes(
         emailVerified: true,
         phoneVerified: false,
       });
+      notifyImportantEmail(user, 'welcome');
     } else {
       user =
         (await store.updateUser(user.id, {
@@ -384,6 +456,8 @@ export async function registerAuthRoutes(
     if (!valid) {
       return reply.code(401).send({ error: 'INVALID_CREDENTIALS', message: 'Invalid credentials.' });
     }
+
+    notifyImportantEmail(user, 'login_alert', 'Method: Email/Phone & Password');
 
     return reply.send(await issueSessionTokens(store, env, user));
   });
@@ -497,6 +571,8 @@ export async function registerAuthRoutes(
     await store.updateUser(user.id, { passwordHash });
     await store.revokeAllUserRefreshTokens(user.id);
 
+    notifyImportantEmail(user, 'password_changed');
+
     return reply.send({ ok: true, message: 'Password updated successfully.' });
   });
 
@@ -560,8 +636,12 @@ export async function registerAuthRoutes(
   // 11. Full Account & Cloud Data Deletion (Play Store compliance)
   app.delete('/v1/account', { preHandler: requireAuth }, async (request, reply) => {
     const userId = request.authUser!.sub;
+    const user = await store.findUserById(userId);
     await receiptStorage.deleteAllForUser(userId);
     await store.deleteUserCascade(userId);
+    if (user) {
+      notifyImportantEmail(user, 'account_deleted');
+    }
     return reply.send({ ok: true });
   });
 }

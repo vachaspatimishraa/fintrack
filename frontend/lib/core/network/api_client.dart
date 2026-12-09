@@ -84,6 +84,7 @@ class BackendAuthException implements Exception {
 }
 
 class FinTrackApiClient {
+  static const _requestTimeout = Duration(seconds: 60);
   static const _keyAccessToken = 'fintrack_api_access_token';
   static const _keyRefreshToken = 'fintrack_api_refresh_token';
   static const _keyExpiresAt = 'fintrack_api_expires_at';
@@ -267,7 +268,7 @@ class FinTrackApiClient {
 
     final response = await _http
         .put(uri, headers: headers, body: bytes)
-        .timeout(const Duration(seconds: 30));
+        .timeout(_requestTimeout);
     if (response.statusCode >= 400) {
       throw _parseError(response);
     }
@@ -302,22 +303,22 @@ class FinTrackApiClient {
     late http.Response response;
     switch (method) {
       case 'GET':
-        response = await _http.get(uri, headers: headers).timeout(const Duration(seconds: 20));
+        response = await _http.get(uri, headers: headers).timeout(_requestTimeout);
         break;
       case 'POST':
         response = await _http
             .post(uri, headers: headers, body: encodedBody)
-            .timeout(const Duration(seconds: 20));
+            .timeout(_requestTimeout);
         break;
       case 'PUT':
         response = await _http
             .put(uri, headers: headers, body: encodedBody)
-            .timeout(const Duration(seconds: 20));
+            .timeout(_requestTimeout);
         break;
       case 'DELETE':
         response = await _http
             .delete(uri, headers: headers, body: encodedBody)
-            .timeout(const Duration(seconds: 20));
+            .timeout(_requestTimeout);
         break;
       default:
         throw ArgumentError('Unsupported HTTP method: $method');
@@ -359,7 +360,7 @@ class FinTrackApiClient {
             headers: const {'Content-Type': 'application/json'},
             body: jsonEncode({'refreshToken': refreshTok}),
           )
-          .timeout(const Duration(seconds: 15));
+          .timeout(_requestTimeout);
 
       if (res.statusCode == 200) {
         final data = _decodeMap(res.body);

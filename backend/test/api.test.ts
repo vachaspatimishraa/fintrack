@@ -6,7 +6,11 @@ import test from 'node:test';
 import { buildApp } from '../src/app.js';
 import { loadEnv } from '../src/config/env.js';
 import type { GoogleTokenVerifier, VerifiedGoogleIdentity } from '../src/services/google-verifier.js';
-import { OtpDeliveryService } from '../src/services/otp-delivery.js';
+import {
+  OtpDeliveryService,
+  type ImportantEmailEvent,
+  type ImportantEmailInput,
+} from '../src/services/otp-delivery.js';
 import { MemoryFinTrackStore } from '../src/store/memory-store.js';
 import type { OtpChannel, OtpPurpose } from '../src/types/models.js';
 
@@ -33,6 +37,12 @@ class CapturingOtpDelivery extends OtpDeliveryService {
     code: string;
   }> = [];
 
+  readonly importantEmails: Array<{
+    to: string;
+    event: ImportantEmailEvent;
+    detail?: string;
+  }> = [];
+
   override async sendOtp(
     channel: OtpChannel,
     target: string,
@@ -41,6 +51,15 @@ class CapturingOtpDelivery extends OtpDeliveryService {
   ) {
     this.sent.push({ channel, target, purpose, code });
     return { deliveredVia: 'dev_log' as const };
+  }
+
+  override async sendImportantEmail(input: ImportantEmailInput) {
+    this.importantEmails.push({
+      to: input.to,
+      event: input.event,
+      detail: input.detail,
+    });
+    return 'dev_log' as const;
   }
 }
 
@@ -185,6 +204,13 @@ test('Email + Phone + Password registration with Email OTP, Password Login, and 
     },
   });
   assert.equal(newLoginRes.statusCode, 200);
+
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(
+    otpDelivery.importantEmails.map((e) => e.event),
+    ['welcome', 'login_alert', 'password_changed', 'login_alert'],
+  );
+  assert.ok(otpDelivery.importantEmails.every((e) => e.to === 'aarav@elvyntra.com'));
 
   await app.close();
 });
@@ -382,6 +408,9 @@ test('Passwordless Email OTP signup & login, Google login + account link, Refres
   });
   assert.equal(delRes.statusCode, 200);
 
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(otpDelivery.importantEmails.some((e) => e.event === 'account_deleted' && e.to === 'tester@elvyntra.com'));
+
   const meAfterDelete = await app.inject({
     method: 'GET',
     url: '/v1/auth/me',
@@ -416,4 +445,87 @@ test('MemoryFinTrackStore.open persists users and synced tables across restarts'
   assert.equal(pulled.accounts[0].name, 'Local Wallet');
 
   await fs.rm(dir, { recursive: true, force: true });
+});
+
+test('OtpDeliveryService formats branded HTML and text for OTP and important emails over SMTP', async () => {
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    SMTP_HOST: 'smtp.elvyntra.test',
+    SMTP_PORT: '587',
+    SMTP_USER: 'mailer@elvyntra.test',
+    SMTP_PASS: 'app-password',
+    SMTP_FROM: 'FinTrack <noreply@elvyntra.com>',
+  });
+
+  const service = new OtpDeliveryService(env);
+  assert.equal(service.isSmtpConfigured, true);
+
+  const sentMails: Array<Record<string, unknown>> = [];
+  (service as unknown as { transporter: { sendMail: (m: Record<string, unknown>) => Promise<void> } }).transporter = {
+    sendMail: async (mail) => {
+      sentMails.push(mail);
+    },
+  };
+
+  const otpRes = await service.sendOtp('email', 'user@elvyntra.com', 'signup', '482910');
+  assert.equal(otpRes.deliveredVia, 'smtp');
+  assert.equal(sentMails.length, 1);
+  assert.equal(sentMails[0].to, 'user@elvyntra.com');
+  assert.ok(String(sentMails[0].subject).includes('482910'));
+  assert.ok(String(sentMails[0].html).includes('482910'));
+  assert.ok(String(sentMails[0].text).includes('482910'));
+
+  const importantRes = await service.sendImportantEmail({
+    to: 'user@elvyntra.com',
+    displayName: 'Vachaspati',
+    event: 'password_changed',
+  });
+  assert.equal(importantRes, 'smtp');
+  assert.equal(sentMails.length, 2);
+  assert.equal(sentMails[1].subject, 'Your FinTrack Password Was Updated');
+  assert.ok(String(sentMails[1].html).includes('Hi Vachaspati,'));
+  assert.ok(String(sentMails[1].html).includes('Password Changed Successfully'));
+});
+
+test('GET /v1/auth/google/callback serves desktop OAuth relay page cleanly', async () => {
+  const { app } = await setupTestApp();
+  const res = await app.inject({
+    method: 'GET',
+    url: '/v1/auth/google/callback',
+  });
+  assert.equal(res.statusCode, 200);
+  assert.ok(String(res.headers['content-type']).includes('text/html'));
+  assert.ok(res.body.includes('window.location.replace'));
+  await app.close();
+});
+
+test('GET /health and /health/ready report service and dependency readiness', async () => {
+  const env = loadEnv({ NODE_ENV: 'test' });
+  const store = new MemoryFinTrackStore();
+
+  const healthyApp = await buildApp({
+    env,
+    store,
+    checkReady: async () => true,
+  });
+  const live = await healthyApp.inject({ method: 'GET', url: '/health' });
+  assert.equal(live.statusCode, 200);
+  assert.equal(live.json().status, 'ok');
+
+  const ready = await healthyApp.inject({ method: 'GET', url: '/health/ready' });
+  assert.equal(ready.statusCode, 200);
+  assert.equal(ready.json().status, 'ready');
+  await healthyApp.close();
+
+  const failingApp = await buildApp({
+    env,
+    store,
+    checkReady: async () => {
+      throw new Error('db asleep');
+    },
+  });
+  const degraded = await failingApp.inject({ method: 'GET', url: '/health/ready' });
+  assert.equal(degraded.statusCode, 503);
+  assert.equal(degraded.json().status, 'degraded');
+  await failingApp.close();
 });

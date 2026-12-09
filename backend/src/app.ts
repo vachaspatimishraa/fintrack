@@ -20,12 +20,19 @@ export interface BuildAppOptions {
   googleVerifier?: GoogleTokenVerifier;
   otpDelivery?: OtpDeliveryService;
   receiptStorage?: ReceiptStorageService;
+  checkReady?: () => Promise<boolean>;
 }
 
 export async function buildApp(options: BuildAppOptions): Promise<FastifyInstance> {
   const { env, store } = options;
   const app = Fastify({
-    logger: env.NODE_ENV === 'development',
+    trustProxy: true,
+    logger:
+      env.NODE_ENV === 'development'
+        ? true
+        : env.NODE_ENV === 'production'
+          ? { level: 'warn' }
+          : false,
     bodyLimit: 12 * 1024 * 1024, // 12 MiB for sync batches & receipt uploads
   });
 
@@ -43,6 +50,29 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     service: 'fintrack-backend',
     timestamp: new Date().toISOString(),
   }));
+
+  app.get('/health/ready', async (_request, reply) => {
+    if (!options.checkReady) {
+      return reply.send({
+        status: 'ready',
+        storage: env.STORAGE_MODE,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    try {
+      const ok = await options.checkReady();
+      if (!ok) {
+        return reply.code(503).send({ status: 'degraded' });
+      }
+      return reply.send({
+        status: 'ready',
+        storage: env.STORAGE_MODE,
+        timestamp: new Date().toISOString(),
+      });
+    } catch {
+      return reply.code(503).send({ status: 'degraded' });
+    }
+  });
 
   const googleVerifier =
     options.googleVerifier ?? new OAuthGoogleTokenVerifier(env.GOOGLE_WEB_CLIENT_ID);

@@ -1,11 +1,11 @@
-import pg from 'pg';
+import type pg from 'pg';
 import { buildApp } from './app.js';
 import { loadDefaultBackendEnvFiles, loadEnv } from './config/env.js';
 import { runMigrations } from './db/migrate.js';
+import { createPgPool } from './db/pool.js';
+import { OtpDeliveryService } from './services/otp-delivery.js';
 import { MemoryFinTrackStore } from './store/memory-store.js';
 import { PostgresFinTrackStore } from './store/postgres-store.js';
-
-const { Pool } = pg;
 
 async function start() {
   loadDefaultBackendEnvFiles();
@@ -15,8 +15,8 @@ async function start() {
   let store;
 
   if (env.DATABASE_URL) {
-    await runMigrations(env.DATABASE_URL);
-    pool = new Pool({ connectionString: env.DATABASE_URL });
+    await runMigrations(env.DATABASE_URL, env.DATABASE_SSL);
+    pool = createPgPool(env.DATABASE_URL, env.DATABASE_SSL);
     store = new PostgresFinTrackStore(pool);
   } else {
     console.info(
@@ -25,7 +25,27 @@ async function start() {
     store = await MemoryFinTrackStore.open(env.LOCAL_STORE_FILE);
   }
 
-  const app = await buildApp({ env, store });
+  const otpDelivery = new OtpDeliveryService(env);
+  if (otpDelivery.isSmtpConfigured) {
+    try {
+      await otpDelivery.verifySmtp();
+      console.info(`SMTP email delivery verified (${env.SMTP_HOST}:${env.SMTP_PORT}).`);
+    } catch (err) {
+      console.warn('SMTP verification failed at startup:', err instanceof Error ? err.message : err);
+    }
+  }
+
+  const app = await buildApp({
+    env,
+    store,
+    otpDelivery,
+    checkReady: pool
+      ? async () => {
+          await pool!.query('SELECT 1');
+          return true;
+        }
+      : undefined,
+  });
 
   const close = async () => {
     await app.close();

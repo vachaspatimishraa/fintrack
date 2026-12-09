@@ -8,6 +8,7 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_BASE_URL: z.string().url().default('http://localhost:8080'),
   DATABASE_URL: z.string().default(''),
+  DATABASE_SSL: z.enum(['auto', 'true', 'false']).default('auto'),
   JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-fintrack-access-secret-key-change-me'),
   JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-fintrack-refresh-secret-key-change-me'),
   RECEIPT_SIGNING_SECRET: z.string().min(16).default('dev-only-fintrack-receipt-secret-key-change-me'),
