@@ -1,4 +1,5 @@
 import 'package:isar/isar.dart';
+import 'package:fintrack/core/utils/json_parse_helpers.dart';
 
 part 'account_model.g.dart';
 
@@ -45,9 +46,9 @@ class AccountModel {
       ..uuid = json['id'] as String? ?? ''
       ..name = json['name'] as String? ?? ''
       ..type = json['type'] as String? ?? 'Cash'
-      ..balance = (json['balance'] as num?)?.toDouble() ?? 0.0
+      ..balance = toDoubleOr(json['balance'], 0.0)
       ..icon = json['icon'] as String? ?? 'wallet'
-      ..colorValue = (json['color_value'] as num?)?.toInt() ?? 0xFF3F51B5
+      ..colorValue = toIntOr(json['color_value'], 0xFF3F51B5)
       ..createdAt = json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now()
       ..updatedAt = json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now()
       ..userId = json['user_id'] as String?

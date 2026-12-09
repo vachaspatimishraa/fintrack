@@ -272,16 +272,24 @@ export async function registerAuthRoutes(
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
 
-    const dispatch = await otpDelivery.sendOtp(channel, normalizedTarget, purpose, code);
+    try {
+      const dispatch = await otpDelivery.sendOtp(channel, normalizedTarget, purpose, code);
 
-    return reply.send({
-      ok: true,
-      channel,
-      target: normalizedTarget,
-      expiresInSeconds: 600,
-      deliveredVia: dispatch.deliveredVia,
-      ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
-    });
+      return reply.send({
+        ok: true,
+        channel,
+        target: normalizedTarget,
+        expiresInSeconds: 600,
+        deliveredVia: dispatch.deliveredVia,
+        ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
+      });
+    } catch (err) {
+      app.log.error({ err, purpose }, 'OTP delivery failed.');
+      return reply.code(503).send({
+        error: 'EMAIL_DELIVERY_FAILED',
+        message: 'Could not send verification email right now. Please try again shortly.',
+      });
+    }
   });
 
   // 3. Create account using OTP (supports Email + Phone + Password + OTP in one step, or OTP-only signup)
@@ -508,19 +516,27 @@ export async function registerAuthRoutes(
       expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
 
-    const dispatch = await otpDelivery.sendOtp(
-      parsed.data.channel,
-      normalizedTarget,
-      'reset_password',
-      code,
-    );
+    try {
+      const dispatch = await otpDelivery.sendOtp(
+        parsed.data.channel,
+        normalizedTarget,
+        'reset_password',
+        code,
+      );
 
-    return reply.send({
-      ok: true,
-      deliveredVia: dispatch.deliveredVia,
-      ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
-      message: 'Password reset OTP sent.',
-    });
+      return reply.send({
+        ok: true,
+        deliveredVia: dispatch.deliveredVia,
+        ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
+        message: 'Password reset OTP sent.',
+      });
+    } catch (err) {
+      app.log.error({ err }, 'Password reset OTP delivery failed.');
+      return reply.code(503).send({
+        error: 'EMAIL_DELIVERY_FAILED',
+        message: 'Could not send password reset email right now. Please try again shortly.',
+      });
+    }
   });
 
   // 7. Reset Password with OTP

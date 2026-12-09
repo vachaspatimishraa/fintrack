@@ -1,4 +1,5 @@
 import 'package:isar/isar.dart';
+import 'package:fintrack/core/utils/json_parse_helpers.dart';
 
 part 'goal_model.g.dart';
 
@@ -74,13 +75,13 @@ class GoalModel {
       ..ownerId = (json['user_id'] ?? json['owner_id']) as String? ?? ''
       ..title = json['title'] as String? ?? ''
       ..description = json['description'] as String?
-      ..targetAmount = (json['target_amount'] as num?)?.toDouble() ?? 0.0
-      ..currentAmount = (json['current_amount'] as num?)?.toDouble() ?? 0.0
+      ..targetAmount = toDoubleOr(json['target_amount'], 0.0)
+      ..currentAmount = toDoubleOr(json['current_amount'], 0.0)
       ..currency = json['currency'] as String? ?? 'INR'
       ..startDate = json['start_date'] != null ? DateTime.parse(json['start_date'] as String) : DateTime.now()
       ..deadline = json['deadline'] != null ? DateTime.parse(json['deadline'] as String) : DateTime.now()
       ..status = json['status'] as String? ?? 'active'
-      ..priority = (json['priority'] as num?)?.toInt() ?? 3
+      ..priority = toIntOr(json['priority'], 3)
       ..category = json['category'] as String? ?? ''
       ..color = json['color'] as String?
       ..icon = json['icon'] as String?
@@ -88,7 +89,7 @@ class GoalModel {
       ..updatedAt = json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now()
       ..isDeleted = json['is_deleted'] as bool? ?? false
       ..syncStatus = json['sync_status'] as String? ?? 'synced'
-      ..version = (json['version'] as num?)?.toInt() ?? 1;
+      ..version = toIntOr(json['version'], 1);
   }
 }
 

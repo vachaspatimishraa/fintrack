@@ -3,8 +3,35 @@ import type { AppEnv } from '../config/env.js';
 import type { OtpChannel, OtpPurpose } from '../types/models.js';
 
 export interface OtpDispatchResult {
-  deliveredVia: 'smtp' | 'twilio' | 'dev_log';
+  deliveredVia: 'smtp' | 'brevo_api' | 'twilio' | 'dev_log';
   devCode?: string;
+}
+
+function parseSenderAddress(rawFrom: string): { name?: string; email: string } {
+  const trimmed = rawFrom.trim();
+  const match = trimmed.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    const name = match[1].trim().replace(/^"|"$/g, '');
+    const email = match[2].trim();
+    return name ? { name, email } : { email };
+  }
+  return { email: trimmed || 'vachaspatimishraa@gmail.com' };
+}
+
+function isSmtpConnectionError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  const code = (err as { code?: string }).code ?? '';
+  const msg = err.message.toLowerCase();
+  return (
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNREFUSED' ||
+    code === 'EHOSTUNREACH' ||
+    code === 'ENETUNREACH' ||
+    code === 'ESOCKET' ||
+    msg.includes('timeout') ||
+    msg.includes('greeting never received') ||
+    msg.includes('econnrefused')
+  );
 }
 
 export type ImportantEmailEvent =
@@ -78,33 +105,108 @@ function renderBrandedEmail(params: {
 export class OtpDeliveryService {
   private readonly env: AppEnv;
   private readonly transporter: nodemailer.Transporter | null;
+  private readonly brevoFallbackTransporter: nodemailer.Transporter | null;
 
   constructor(env: AppEnv) {
     this.env = env;
-    this.transporter = env.SMTP_HOST
-      ? nodemailer.createTransport({
-          host: env.SMTP_HOST,
-          port: env.SMTP_PORT,
-          secure: env.SMTP_SECURE || env.SMTP_PORT === 465,
-          auth: env.SMTP_USER
-            ? {
-                user: env.SMTP_USER,
-                pass: env.SMTP_PASS,
-              }
-            : undefined,
-        })
-      : null;
+    this.transporter = env.SMTP_HOST ? this._buildSmtpTransport(env.SMTP_PORT) : null;
+    this.brevoFallbackTransporter =
+      env.SMTP_HOST.trim().toLowerCase() === 'smtp-relay.brevo.com' &&
+      env.SMTP_PORT !== 2525
+        ? this._buildSmtpTransport(2525)
+        : null;
+  }
+
+  private _buildSmtpTransport(port: number): nodemailer.Transporter {
+    return nodemailer.createTransport({
+      host: this.env.SMTP_HOST,
+      port,
+      secure: (this.env.SMTP_SECURE && port === this.env.SMTP_PORT) || port === 465,
+      connectionTimeout: 7000,
+      greetingTimeout: 7000,
+      socketTimeout: 10000,
+      auth: this.env.SMTP_USER
+        ? {
+            user: this.env.SMTP_USER,
+            pass: this.env.SMTP_PASS,
+          }
+        : undefined,
+    });
   }
 
   get isSmtpConfigured(): boolean {
-    return this.transporter !== null;
+    return this.transporter !== null || Boolean(this.env.BREVO_API_KEY);
   }
 
   /** Verifies SMTP connectivity and credentials at startup when configured. */
   async verifySmtp(): Promise<boolean> {
+    if (this.env.BREVO_API_KEY) return true;
     if (!this.transporter) return false;
-    await this.transporter.verify();
-    return true;
+    try {
+      await this.transporter.verify();
+      return true;
+    } catch (err) {
+      if (this.brevoFallbackTransporter && isSmtpConnectionError(err)) {
+        await this.brevoFallbackTransporter.verify();
+        return true;
+      }
+      throw err;
+    }
+  }
+
+  private async _sendEmailMessage(params: {
+    to: string;
+    subject: string;
+    text: string;
+    html: string;
+  }): Promise<'smtp' | 'brevo_api'> {
+    if (this.env.BREVO_API_KEY) {
+      const sender = parseSenderAddress(this.env.SMTP_FROM);
+      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': this.env.BREVO_API_KEY,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          sender,
+          to: [{ email: params.to }],
+          subject: params.subject,
+          textContent: params.text,
+          htmlContent: params.html,
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) {
+        const body = await res.text();
+        throw new Error(`Brevo API delivery failed (${res.status}): ${body}`);
+      }
+      return 'brevo_api';
+    }
+
+    if (!this.transporter) {
+      throw new Error('No email delivery provider configured.');
+    }
+
+    const mail = {
+      from: this.env.SMTP_FROM,
+      to: params.to,
+      subject: params.subject,
+      text: params.text,
+      html: params.html,
+    };
+
+    try {
+      await this.transporter.sendMail(mail);
+      return 'smtp';
+    } catch (err) {
+      if (this.brevoFallbackTransporter && isSmtpConnectionError(err)) {
+        await this.brevoFallbackTransporter.sendMail(mail);
+        return 'smtp';
+      }
+      throw err;
+    }
   }
 
   async sendOtp(
@@ -120,7 +222,7 @@ export class OtpDeliveryService {
       verify_contact: 'Contact Verification',
     }[purpose];
 
-    if (channel === 'email' && this.transporter) {
+    if (channel === 'email' && this.isSmtpConfigured) {
       const { html, text } = renderBrandedEmail({
         title: `${purposeLabel} Code`,
         greeting: 'Hello,',
@@ -132,14 +234,13 @@ export class OtpDeliveryService {
         footerNote: 'If you did not request this code, you can safely ignore this email.',
       });
 
-      await this.transporter.sendMail({
-        from: this.env.SMTP_FROM,
+      const deliveredVia = await this._sendEmailMessage({
         to: target,
         subject: `FinTrack ${purposeLabel} Code: ${code}`,
         text,
         html,
       });
-      return { deliveredVia: 'smtp' };
+      return { deliveredVia };
     }
 
     if (
@@ -190,8 +291,8 @@ export class OtpDeliveryService {
     };
   }
 
-  /** Sends important security & account lifecycle emails via SMTP when configured. */
-  async sendImportantEmail(input: ImportantEmailInput): Promise<'smtp' | 'dev_log'> {
+  /** Sends important security & account lifecycle emails via SMTP or Brevo API when configured. */
+  async sendImportantEmail(input: ImportantEmailInput): Promise<'smtp' | 'brevo_api' | 'dev_log'> {
     const name = input.displayName?.trim() || 'FinTrack User';
     const timestamp = new Date().toUTCString();
 
@@ -236,21 +337,19 @@ export class OtpDeliveryService {
       },
     }[input.event];
 
-    if (this.transporter) {
+    if (this.isSmtpConfigured) {
       const { html, text } = renderBrandedEmail({
         title: template.title,
         greeting: `Hi ${name},`,
         bodyLines: template.bodyLines,
         footerNote: template.footerNote,
       });
-      await this.transporter.sendMail({
-        from: this.env.SMTP_FROM,
+      return this._sendEmailMessage({
         to: input.to,
         subject: template.subject,
         text,
         html,
       });
-      return 'smtp';
     }
 
     if (this.env.NODE_ENV !== 'test') {

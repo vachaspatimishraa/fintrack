@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:fintrack/core/constants/routes.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:fintrack/features/auth/presentation/screens/forgot_password_screen.dart';
 import 'package:fintrack/features/auth/presentation/screens/register_screen.dart';
@@ -45,8 +47,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final theme = Theme.of(context);
 
     ref.listen<AuthState>(authProvider, (previous, next) {
-      if (next.status == AuthStatus.authenticated && Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
+      if (next.status == AuthStatus.authenticated) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          // Pop any imperative dialogs/routes above GoRouter stack and navigate cleanly to home.
+          Navigator.of(context).popUntil((route) => route.isFirst);
+          context.go(AppRoutes.home);
+        });
         return;
       }
       if (next.errorMessage != null && next.errorMessage != previous?.errorMessage) {
@@ -199,8 +206,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ? null
                         : () async {
                             await controller.continueAsGuest();
-                            if (context.mounted && Navigator.of(context).canPop()) {
-                              Navigator.of(context).pop();
+                            if (!context.mounted) return;
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go(AppRoutes.home);
                             }
                           },
                     style: OutlinedButton.styleFrom(

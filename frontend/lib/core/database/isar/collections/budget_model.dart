@@ -1,4 +1,5 @@
 import 'package:isar/isar.dart';
+import 'package:fintrack/core/utils/json_parse_helpers.dart';
 
 part 'budget_model.g.dart';
 
@@ -128,25 +129,25 @@ class BudgetModel {
       ..title = json['title'] as String? ?? ''
       ..description = json['description'] as String?
       ..budgetType = json['budget_type'] as String? ?? 'overall'
-      ..amount = (json['amount'] as num?)?.toDouble() ?? 0.0
+      ..amount = toDoubleOr(json['amount'], 0.0)
       ..currency = json['currency'] as String? ?? 'INR'
       ..startDate = json['start_date'] != null ? DateTime.parse(json['start_date'] as String) : DateTime.now()
       ..endDate = json['end_date'] != null ? DateTime.parse(json['end_date'] as String) : DateTime.now()
       ..categoryId = json['category_id'] as String?
       ..accountId = json['account_id'] as String?
-      ..spentAmount = (json['spent_amount'] as num?)?.toDouble() ?? 0.0
-      ..remainingAmount = (json['remaining_amount'] as num?)?.toDouble() ?? 0.0
-      ..progress = (json['progress'] as num?)?.toDouble() ?? 0.0
+      ..spentAmount = toDoubleOr(json['spent_amount'], 0.0)
+      ..remainingAmount = toDoubleOr(json['remaining_amount'], 0.0)
+      ..progress = toDoubleOr(json['progress'], 0.0)
       ..status = json['status'] as String? ?? 'active'
-      ..alertThreshold = (json['alert_threshold'] as num?)?.toDouble() ?? 80.0
+      ..alertThreshold = toDoubleOr(json['alert_threshold'], 80.0)
       ..rolloverEnabled = json['rollover_enabled'] as bool? ?? false
-      ..carryForward = (json['carry_forward'] as num?)?.toDouble() ?? 0.0
+      ..carryForward = toDoubleOr(json['carry_forward'], 0.0)
       ..createdAt = json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now()
       ..updatedAt = json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now()
       ..deletedAt = json['deleted_at'] != null ? DateTime.parse(json['deleted_at'] as String) : null
       ..isDeleted = json['is_deleted'] as bool? ?? false
       ..syncStatus = json['sync_status'] as String? ?? 'synced'
-      ..version = (json['version'] as num?)?.toInt() ?? 1;
+      ..version = toIntOr(json['version'], 1);
   }
 }
 

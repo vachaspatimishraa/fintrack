@@ -165,7 +165,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final user = await _repository.signInWithGoogle();
       await _handleAuthenticatedUser(user);
-    } catch (e) {
+    } catch (e, st) {
+      debugPrint('[AUTH] loginWithGoogle error: $e\n$st');
       final msg = e.toString();
       if (msg.contains('canceled') || msg.contains('cancelled')) {
         state = prevState.status == AuthStatus.guest

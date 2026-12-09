@@ -3,9 +3,13 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:fintrack/core/constants/routes.dart';
+import 'package:fintrack/core/database/isar/collections/account_model.dart';
 import 'package:fintrack/core/network/api_client.dart';
+import 'package:fintrack/core/router/app_router.dart';
 import 'package:fintrack/core/services/auth_service.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:fintrack/features/auth/providers/auth_provider.dart';
@@ -95,6 +99,10 @@ class _RecordingAuthController implements AuthController {
 
 class _StaticAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier {
   _StaticAuthNotifier(super.initial);
+
+  void setTestState(AuthState next) {
+    state = next;
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -306,4 +314,183 @@ void main() {
       expect(controller.calls, contains('reset:email:diya@elvyntra.com:654321'));
     });
   });
+
+  group('Sync JSON parsing and GoRouter auth navigation', () {
+    test('AccountModel.fromJson tolerates stringified Postgres BIGINT color_value and numeric balance', () {
+      final account = AccountModel.fromJson({
+        'id': 'acc-1',
+        'name': 'Wallet',
+        'type': 'Cash',
+        'balance': '1250.75',
+        'icon': 'wallet',
+        'color_value': '4282339765',
+        'is_archived': false,
+        'is_deleted': false,
+        'created_at': '2026-12-09T10:00:00.000Z',
+        'updated_at': '2026-12-09T10:00:00.000Z',
+      });
+
+      expect(account.colorValue, 4282339765);
+      expect(account.balance, 1250.75);
+    });
+
+    testWidgets('GoRouter navigates cleanly off LoginScreen after Google auth from both unauthenticated and pushed guest routes',
+        (tester) async {
+      final notifier = _StaticAuthNotifier(const AuthState.unauthenticated());
+      final fakeUser = const AuthUser(
+        id: 'u-google-1',
+        email: 'arinteriorgroup@gmail.com',
+        displayName: 'AR Interior',
+        emailVerified: true,
+      );
+
+      final container = ProviderContainer(
+        overrides: [
+          authProvider.overrideWith((_) => notifier),
+          authControllerProvider.overrideWith(
+            (ref) => _InteractiveFakeAuthController(notifier, fakeUser),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      final listenable = container.read(routerRefreshListenableProvider);
+
+      // Build router equivalent to routerProvider to test redirect + LoginScreen interaction
+      late GoRouter router;
+      router = GoRouter(
+        initialLocation: AppRoutes.login,
+        refreshListenable: listenable,
+        redirect: (context, state) {
+          final status = container.read(authProvider).status;
+          final matchedLocation = state.matchedLocation;
+          final isLoggingIn = matchedLocation == AppRoutes.login;
+          final isSplashing = matchedLocation == AppRoutes.splash;
+          final isOnboarding = matchedLocation == AppRoutes.onboarding;
+          if (status == AuthStatus.loading) return null;
+          if (status == AuthStatus.unauthenticated || status == AuthStatus.error) {
+            if (!isLoggingIn && !isOnboarding && !isSplashing) {
+              return AppRoutes.login;
+            }
+          }
+          if (status == AuthStatus.authenticated) {
+            if (isLoggingIn || isOnboarding) {
+              return AppRoutes.home;
+            }
+          } else if (status == AuthStatus.guest) {
+            if (isOnboarding) {
+              return AppRoutes.home;
+            }
+          }
+          return null;
+        },
+        routes: [
+          GoRoute(
+            path: AppRoutes.login,
+            builder: (_, _) => const LoginScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.home,
+            builder: (context, _) => Scaffold(
+              body: Column(
+                children: [
+                  const Text('HOME_SCREEN'),
+                  ElevatedButton(
+                    onPressed: () => context.push(AppRoutes.login),
+                    child: const Text('Go Login'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Unauthenticated on /login -> tap Continue without Login -> should land on /home
+      await tester.ensureVisible(find.text('Continue without Login'));
+      await tester.tap(find.text('Continue without Login'));
+      await tester.pumpAndSettle();
+      expect(find.text('HOME_SCREEN'), findsOneWidget);
+      expect(find.text('Continue without Login'), findsNothing);
+
+      // 2. Guest pushed /login on top of /home -> tap Continue with Google -> should return to /home cleanly
+      await tester.tap(find.text('Go Login'));
+      await tester.pumpAndSettle();
+      expect(find.text('Continue with Google'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Continue with Google'));
+      await tester.tap(find.text('Continue with Google'));
+      await tester.pumpAndSettle();
+      expect(find.text('HOME_SCREEN'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsNothing);
+
+      // 3. Guest pushed /login -> tap Create Account -> RegisterScreen -> register -> should return cleanly to /home
+      notifier.setTestState(const AuthState.guest());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Go Login'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Create Account'));
+      await tester.tap(find.text('Create Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create your FinTrack ID'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextFormField).at(0), 'AR Admin');
+      await tester.enterText(find.byType(TextFormField).at(1), 'Arinteriorgroup@gmail.com');
+      await tester.enterText(find.byType(TextFormField).at(2), '+919876543210');
+      await tester.enterText(find.byType(TextFormField).at(3), 'A.R.GROUP2019');
+      await tester.enterText(find.byType(TextFormField).at(4), '123456');
+      await tester.ensureVisible(find.text('Verify OTP & Create Account'));
+      await tester.tap(find.text('Verify OTP & Create Account'));
+      await tester.pumpAndSettle();
+      expect(find.text('HOME_SCREEN'), findsOneWidget);
+      expect(find.text('Create your FinTrack ID'), findsNothing);
+      expect(find.text('Continue with Google'), findsNothing);
+    });
+  });
+}
+
+class _InteractiveFakeAuthController extends _RecordingAuthController {
+  final _StaticAuthNotifier _notifier;
+  final AuthUser _user;
+
+  _InteractiveFakeAuthController(this._notifier, this._user);
+
+  @override
+  Future<void> continueAsGuest() async {
+    calls.add('guest');
+    _notifier.setTestState(const AuthState.loading());
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    _notifier.setTestState(const AuthState.guest());
+  }
+
+  @override
+  Future<void> loginWithGoogle() async {
+    calls.add('google');
+    _notifier.setTestState(const AuthState.loading());
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    _notifier.setTestState(AuthState.authenticated(_user));
+  }
+
+  @override
+  Future<void> registerWithOtp({
+    required String displayName,
+    String? email,
+    String? phone,
+    String? password,
+    required String otpChannel,
+    required String otpCode,
+  }) async {
+    calls.add('register:$email:$phone:$otpChannel:$otpCode');
+    _notifier.setTestState(const AuthState.loading());
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    _notifier.setTestState(AuthState.authenticated(_user));
+  }
 }

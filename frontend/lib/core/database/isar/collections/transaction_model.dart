@@ -1,4 +1,5 @@
 import 'package:isar/isar.dart';
+import 'package:fintrack/core/utils/json_parse_helpers.dart';
 
 part 'transaction_model.g.dart';
 
@@ -84,7 +85,7 @@ class TransactionModel {
       ..type = json['type'] as String? ?? 'expense'
       ..categoryId = json['category_id'] as String? ?? json['category'] as String? ?? ''
       ..category = json['category'] as String? ?? json['category_id'] as String? ?? ''
-      ..amount = (json['amount'] as num?)?.toDouble() ?? 0.0
+      ..amount = toDoubleOr(json['amount'], 0.0)
       ..title = json['title'] as String? ?? json['description'] as String? ?? ''
       ..description = json['description'] as String? ?? ''
       ..currency = json['currency'] as String? ?? 'INR'
@@ -98,6 +99,6 @@ class TransactionModel {
       ..createdAt = json['created_at'] != null ? DateTime.parse(json['created_at'] as String) : DateTime.now()
       ..updatedAt = json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now()
       ..userId = json['user_id'] as String?
-      ..syncVersion = (json['sync_version'] as num?)?.toInt() ?? 1;
+      ..syncVersion = toIntOr(json['sync_version'], 1);
   }
 }
