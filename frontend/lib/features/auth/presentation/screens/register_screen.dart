@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:fintrack/features/auth/presentation/widgets/otp_resend_button.dart';
 import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
@@ -17,6 +18,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _otpController = TextEditingController();
+  final _otpCooldown = OtpResendCooldownController();
 
   bool _obscurePassword = true;
   bool _otpSent = false;
@@ -30,6 +32,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _phoneController.dispose();
     _passwordController.dispose();
     _otpController.dispose();
+    _otpCooldown.dispose();
     super.dispose();
   }
 
@@ -54,6 +57,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           );
       if (!mounted) return;
       setState(() => _otpSent = true);
+      _otpCooldown.start(OtpResendCooldownController.resolveCooldownSeconds(res));
       final devCode = res['devCode'] as String?;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -222,18 +226,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      SizedBox(
-                        height: 56,
-                        child: OutlinedButton(
-                          onPressed: _isSendingOtp ? null : _sendOtp,
-                          child: _isSendingOtp
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Text(_otpSent ? 'Resend' : 'Send OTP'),
-                        ),
+                      OtpResendButton(
+                        cooldown: _otpCooldown,
+                        isSending: _isSendingOtp,
+                        otpSent: _otpSent,
+                        initialLabel: 'Send OTP',
+                        onPressed: _sendOtp,
                       ),
                     ],
                   ),

@@ -27,6 +27,8 @@ import {
 
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_TTL_MS = 10 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_SECONDS = 150;
+const OTP_RESEND_COOLDOWN_MS = OTP_RESEND_COOLDOWN_SECONDS * 1000;
 
 export interface AuthRouteDeps {
   env: AppEnv;
@@ -92,6 +94,72 @@ async function verifyAndConsumeOtp(
 
   await store.markOtpConsumed(activeOtp.id);
   return { ok: true };
+}
+
+/** Checks 2.5-minute resend cooldown, dispatches OTP, then persists OTP record. */
+async function dispatchAndStoreOtp(params: {
+  app: FastifyInstance;
+  store: FinTrackStore;
+  env: AppEnv;
+  otpDelivery: OtpDeliveryService;
+  channel: OtpChannel;
+  target: string;
+  purpose: OtpPurpose;
+}): Promise<
+  | { ok: true; deliveredVia: string; devCode?: string }
+  | { ok: false; status: number; error: string; message: string; retryAfterSeconds?: number }
+> {
+  const { app, store, env, otpDelivery, channel, target, purpose } = params;
+  const activeOtp = await store.findLatestActiveOtp(channel, target, purpose);
+  if (activeOtp && Date.now() <= Date.parse(activeOtp.expiresAt)) {
+    const elapsedMs = Date.now() - Date.parse(activeOtp.createdAt);
+    if (elapsedMs < OTP_RESEND_COOLDOWN_MS) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((OTP_RESEND_COOLDOWN_MS - elapsedMs) / 1000),
+      );
+      const mins = Math.floor(retryAfterSeconds / 60);
+      const secs = retryAfterSeconds % 60;
+      const waitLabel = mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+      return {
+        ok: false,
+        status: 429,
+        error: 'OTP_COOLDOWN',
+        retryAfterSeconds,
+        message: `Please wait ${waitLabel} before requesting another OTP.`,
+      };
+    }
+  }
+
+  const code = generateOtpCode();
+  const codeHash = hashOtp(env.JWT_ACCESS_SECRET, channel, target, purpose, code);
+
+  let dispatch;
+  try {
+    dispatch = await otpDelivery.sendOtp(channel, target, purpose, code);
+  } catch (err) {
+    app.log.error({ err, purpose }, 'OTP delivery failed.');
+    return {
+      ok: false,
+      status: 503,
+      error: 'EMAIL_DELIVERY_FAILED',
+      message: 'Could not send verification email right now. Please try again shortly.',
+    };
+  }
+
+  await store.createOtp({
+    channel,
+    target,
+    purpose,
+    codeHash,
+    expiresAt: new Date(Date.now() + OTP_TTL_MS),
+  });
+
+  return {
+    ok: true,
+    deliveredVia: dispatch.deliveredVia,
+    devCode: dispatch.devCode,
+  };
 }
 
 export async function registerAuthRoutes(
@@ -258,38 +326,37 @@ export async function registerAuthRoutes(
         channel,
         target: normalizedTarget,
         expiresInSeconds: 600,
+        resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
         message: 'If an account exists, a verification code has been sent.',
       });
     }
 
-    const code = generateOtpCode();
-    const codeHash = hashOtp(env.JWT_ACCESS_SECRET, channel, normalizedTarget, purpose, code);
-    await store.createOtp({
+    const result = await dispatchAndStoreOtp({
+      app,
+      store,
+      env,
+      otpDelivery,
       channel,
       target: normalizedTarget,
       purpose,
-      codeHash,
-      expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
-
-    try {
-      const dispatch = await otpDelivery.sendOtp(channel, normalizedTarget, purpose, code);
-
-      return reply.send({
-        ok: true,
-        channel,
-        target: normalizedTarget,
-        expiresInSeconds: 600,
-        deliveredVia: dispatch.deliveredVia,
-        ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
-      });
-    } catch (err) {
-      app.log.error({ err, purpose }, 'OTP delivery failed.');
-      return reply.code(503).send({
-        error: 'EMAIL_DELIVERY_FAILED',
-        message: 'Could not send verification email right now. Please try again shortly.',
+    if (!result.ok) {
+      return reply.code(result.status).send({
+        error: result.error,
+        message: result.message,
+        ...(result.retryAfterSeconds != null ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
       });
     }
+
+    return reply.send({
+      ok: true,
+      channel,
+      target: normalizedTarget,
+      expiresInSeconds: 600,
+      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+      deliveredVia: result.deliveredVia,
+      ...(result.devCode ? { devCode: result.devCode } : {}),
+    });
   });
 
   // 3. Create account using OTP (supports Email + Phone + Password + OTP in one step, or OTP-only signup)
@@ -496,47 +563,35 @@ export async function registerAuthRoutes(
     if (!user) {
       return reply.send({
         ok: true,
+        resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
         message: 'If an account matches, a password reset OTP has been sent.',
       });
     }
 
-    const code = generateOtpCode();
-    const codeHash = hashOtp(
-      env.JWT_ACCESS_SECRET,
-      parsed.data.channel,
-      normalizedTarget,
-      'reset_password',
-      code,
-    );
-    await store.createOtp({
+    const result = await dispatchAndStoreOtp({
+      app,
+      store,
+      env,
+      otpDelivery,
       channel: parsed.data.channel,
       target: normalizedTarget,
       purpose: 'reset_password',
-      codeHash,
-      expiresAt: new Date(Date.now() + OTP_TTL_MS),
     });
-
-    try {
-      const dispatch = await otpDelivery.sendOtp(
-        parsed.data.channel,
-        normalizedTarget,
-        'reset_password',
-        code,
-      );
-
-      return reply.send({
-        ok: true,
-        deliveredVia: dispatch.deliveredVia,
-        ...(dispatch.devCode ? { devCode: dispatch.devCode } : {}),
-        message: 'Password reset OTP sent.',
-      });
-    } catch (err) {
-      app.log.error({ err }, 'Password reset OTP delivery failed.');
-      return reply.code(503).send({
-        error: 'EMAIL_DELIVERY_FAILED',
-        message: 'Could not send password reset email right now. Please try again shortly.',
+    if (!result.ok) {
+      return reply.code(result.status).send({
+        error: result.error,
+        message: result.message,
+        ...(result.retryAfterSeconds != null ? { retryAfterSeconds: result.retryAfterSeconds } : {}),
       });
     }
+
+    return reply.send({
+      ok: true,
+      resendCooldownSeconds: OTP_RESEND_COOLDOWN_SECONDS,
+      deliveredVia: result.deliveredVia,
+      ...(result.devCode ? { devCode: result.devCode } : {}),
+      message: 'Password reset OTP sent.',
+    });
   });
 
   // 7. Reset Password with OTP

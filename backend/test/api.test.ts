@@ -529,3 +529,36 @@ test('GET /health and /health/ready report service and dependency readiness', as
   assert.equal(degraded.json().status, 'degraded');
   await failingApp.close();
 });
+
+test('OTP endpoints enforce a 2.5-minute (150s) resend cooldown', async () => {
+  const { app, otpDelivery } = await setupTestApp();
+
+  const first = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'cooldown@elvyntra.com',
+      purpose: 'signup',
+    },
+  });
+  assert.equal(first.statusCode, 200);
+  assert.equal(first.json().resendCooldownSeconds, 150);
+  assert.equal(otpDelivery.sent.length, 1);
+
+  const second = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'cooldown@elvyntra.com',
+      purpose: 'signup',
+    },
+  });
+  assert.equal(second.statusCode, 429);
+  assert.equal(second.json().error, 'OTP_COOLDOWN');
+  assert.ok(second.json().retryAfterSeconds >= 145 && second.json().retryAfterSeconds <= 150);
+  assert.equal(otpDelivery.sent.length, 1);
+
+  await app.close();
+});

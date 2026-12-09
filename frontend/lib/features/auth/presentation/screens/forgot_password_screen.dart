@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fintrack/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:fintrack/features/auth/presentation/widgets/otp_resend_button.dart';
 import 'package:fintrack/shared/widgets/adaptive_layout.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -15,6 +16,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _targetController = TextEditingController();
   final _otpController = TextEditingController();
   final _newPasswordController = TextEditingController();
+  final _otpCooldown = OtpResendCooldownController();
 
   bool _obscurePassword = true;
   bool _codeSent = false;
@@ -26,6 +28,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     _targetController.dispose();
     _otpController.dispose();
     _newPasswordController.dispose();
+    _otpCooldown.dispose();
     super.dispose();
   }
 
@@ -48,6 +51,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           );
       if (!mounted) return;
       setState(() => _codeSent = true);
+      _otpCooldown.start(OtpResendCooldownController.resolveCooldownSeconds(res));
       final devCode = res['devCode'] as String?;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -149,18 +153,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      SizedBox(
-                        height: 56,
-                        child: OutlinedButton(
-                          onPressed: _isSending ? null : _sendResetCode,
-                          child: _isSending
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : Text(_codeSent ? 'Resend' : 'Send Code'),
-                        ),
+                      OtpResendButton(
+                        cooldown: _otpCooldown,
+                        isSending: _isSending,
+                        otpSent: _codeSent,
+                        initialLabel: 'Send Code',
+                        onPressed: _sendResetCode,
                       ),
                     ],
                   ),

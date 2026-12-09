@@ -277,6 +277,13 @@ void main() {
       await tester.tap(find.text('Send OTP'));
       await tester.pumpAndSettle();
       expect(controller.calls, contains('otp:signup:email:diya@elvyntra.com'));
+      expect(find.text('Resend (2:30)'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Resend (2:29)'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 149));
+      expect(find.text('Resend'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).at(4), '123456');
       await tester.ensureVisible(find.text('Verify OTP & Create Account'));
@@ -305,6 +312,10 @@ void main() {
       await tester.tap(find.text('Send Code'));
       await tester.pumpAndSettle();
       expect(controller.calls, contains('forgot:email:diya@elvyntra.com'));
+      expect(find.text('Resend (2:30)'), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 150));
+      expect(find.text('Resend'), findsOneWidget);
 
       await tester.enterText(find.byType(TextFormField).at(1), '654321');
       await tester.enterText(find.byType(TextFormField).at(2), 'NewPassword99!');
