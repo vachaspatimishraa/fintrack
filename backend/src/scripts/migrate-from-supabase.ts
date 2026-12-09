@@ -1,14 +1,12 @@
-import pg from 'pg';
 import { loadDefaultBackendEnvFiles, loadEnv } from '../config/env.js';
 import { runMigrations } from '../db/migrate.js';
+import { createPgPool } from '../db/pool.js';
 import {
   HttpSupabaseStorageReader,
   migrateFromSupabase,
   type MigrationReport,
 } from '../migration/supabase-migrator.js';
 import { ReceiptStorageService } from '../services/receipt-storage.js';
-
-const { Pool } = pg;
 
 function formatReport(report: MigrationReport): string {
   const lines: string[] = [];
@@ -48,17 +46,10 @@ async function main(): Promise<void> {
   }
 
   // Ensure target schema exists before migrating rows (even on dry-run target count queries).
-  await runMigrations(targetDbUrl);
+  await runMigrations(targetDbUrl, env.DATABASE_SSL);
 
-  const sourcePool = new Pool({
-    connectionString: sourceDbUrl,
-    ssl: sourceDbUrl.includes('localhost') || sourceDbUrl.includes('127.0.0.1')
-      ? undefined
-      : { rejectUnauthorized: false },
-  });
-  const targetPool = new Pool({
-    connectionString: targetDbUrl,
-  });
+  const sourcePool = createPgPool(sourceDbUrl, 'auto');
+  const targetPool = createPgPool(targetDbUrl, env.DATABASE_SSL);
 
   const receiptStorage = new ReceiptStorageService(env);
   const storageReader =

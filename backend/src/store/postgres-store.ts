@@ -65,6 +65,21 @@ const SYNC_TABLE_SET = new Set<SyncEntityTable>([
   'transactions',
 ]);
 
+/** Ensures PostgreSQL BIGINT fields (like 32-bit ARGB color integers) serialize as JSON numbers. */
+function normalizeSyncRow(
+  table: SyncEntityTable,
+  row: Record<string, unknown>,
+): Record<string, unknown> {
+  if (table === 'accounts') {
+    return {
+      ...row,
+      balance: Number(row.balance ?? 0),
+      color_value: Number(row.color_value ?? 4149685),
+    };
+  }
+  return row;
+}
+
 export class PostgresFinTrackStore implements FinTrackStore {
   constructor(private readonly pool: Pool) {}
 
@@ -240,13 +255,13 @@ export class PostgresFinTrackStore implements FinTrackStore {
           `SELECT * FROM ${table} WHERE user_id = $1 AND updated_at > $2 ORDER BY updated_at ASC`,
           [userId, sinceIso],
         );
-        return res.rows;
+        return res.rows.map((row) => normalizeSyncRow(table, row));
       }
       const res = await this.pool.query(
         `SELECT * FROM ${table} WHERE user_id = $1 ORDER BY updated_at ASC`,
         [userId],
       );
-      return res.rows;
+      return res.rows.map((row) => normalizeSyncRow(table, row));
     };
 
     const [accounts, categories, budgets, goals, transactions] = await Promise.all([
@@ -270,7 +285,7 @@ export class PostgresFinTrackStore implements FinTrackStore {
   async listTable(userId: string, table: SyncEntityTable): Promise<Array<Record<string, unknown>>> {
     if (!SYNC_TABLE_SET.has(table)) throw new Error(`Unsupported table: ${table}`);
     const res = await this.pool.query(`SELECT * FROM ${table} WHERE user_id = $1`, [userId]);
-    return res.rows;
+    return res.rows.map((row) => normalizeSyncRow(table, row));
   }
 
   async upsertTableRow(
@@ -343,7 +358,7 @@ export class PostgresFinTrackStore implements FinTrackStore {
           p.updated_at ?? nowIso,
         ],
       );
-      return res.rows[0] ?? {};
+      return res.rows[0] ? normalizeSyncRow('accounts', res.rows[0]) : {};
     }
 
     if (table === 'categories') {
@@ -377,7 +392,7 @@ export class PostgresFinTrackStore implements FinTrackStore {
           p.updated_at ?? nowIso,
         ],
       );
-      return res.rows[0] ?? {};
+      return res.rows[0] ? normalizeSyncRow('categories', res.rows[0]) : {};
     }
 
     if (table === 'budgets') {
@@ -438,7 +453,7 @@ export class PostgresFinTrackStore implements FinTrackStore {
           p.updated_at ?? nowIso,
         ],
       );
-      return res.rows[0] ?? {};
+      return res.rows[0] ? normalizeSyncRow('budgets', res.rows[0]) : {};
     }
 
     if (table === 'goals') {
@@ -489,7 +504,7 @@ export class PostgresFinTrackStore implements FinTrackStore {
           p.updated_at ?? nowIso,
         ],
       );
-      return res.rows[0] ?? {};
+      return res.rows[0] ? normalizeSyncRow('goals', res.rows[0]) : {};
     }
 
     // transactions

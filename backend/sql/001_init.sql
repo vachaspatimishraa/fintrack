@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS accounts (
   type TEXT NOT NULL DEFAULT 'Cash',
   balance DOUBLE PRECISION NOT NULL DEFAULT 0,
   icon TEXT NOT NULL DEFAULT 'wallet',
-  color_value INTEGER NOT NULL DEFAULT 4149685,
+  color_value BIGINT NOT NULL DEFAULT 4149685,
   notes TEXT,
   is_archived BOOLEAN NOT NULL DEFAULT FALSE,
   is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
@@ -59,6 +59,9 @@ CREATE TABLE IF NOT EXISTS accounts (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE accounts
+  ALTER COLUMN color_value TYPE BIGINT;
 
 CREATE INDEX IF NOT EXISTS idx_accounts_user_updated
   ON accounts (user_id, updated_at DESC);
