@@ -12,7 +12,7 @@ Manage wallets, transactions, budgets, savings goals, analytics, and reports sea
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16+-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![Release](https://img.shields.io/badge/Release-v1.0.0-success)](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack)
-[![Tests](https://img.shields.io/badge/Tests-362%20Flutter%20%2B%205%20Backend-brightgreen)](#verification)
+[![Tests](https://img.shields.io/badge/Tests-364%20Flutter%20%2B%209%20Backend-brightgreen)](#verification)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
 <br />
@@ -27,14 +27,21 @@ Manage wallets, transactions, budgets, savings goals, analytics, and reports sea
 
 ## Download
 
-Choose either the universal APK (works on all supported Android devices) or a smaller architecture-specific APK from the [FinTrack GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack):
+Download the latest builds from the [FinTrack GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack):
 
-| Build Variant | Target Architecture | Download |
-| --- | --- | --- |
-| **ARM64 (Recommended)** | Modern 64-bit Android phones & tablets (`arm64-v8a`) | [![Download arm64-v8a](https://img.shields.io/badge/Download-arm64--v8a-16A34A?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-arm64-v8a-release.apk) |
-| **ARM 32-bit** | Legacy 32-bit Android devices (`armeabi-v7a`) | [![Download armeabi-v7a](https://img.shields.io/badge/Download-armeabi--v7a-2563EB?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-armeabi-v7a-release.apk) |
-| **x86_64** | Emulators & x86_64 tablets (`x86_64`) | [![Download x86_64](https://img.shields.io/badge/Download-x86__64-7C3AED?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-x86_64-release.apk) |
-| **Universal APK** | All ABIs bundled (`arm64-v8a`, `armeabi-v7a`, `x86_64`) | [![Download Universal](https://img.shields.io/badge/Download-Universal_APK-0F766E?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-universal-release.apk) |
+| Platform | Target Architecture | Package | Download |
+| --- | --- | --- | --- |
+| **Android (Recommended)** | 64-bit ARM (`arm64-v8a`) | APK | [![Download arm64-v8a](https://img.shields.io/badge/Download-arm64--v8a-16A34A?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-arm64-v8a-release.apk) |
+| **Android (32-bit ARM)** | 32-bit ARM (`armeabi-v7a`) | APK | [![Download armeabi-v7a](https://img.shields.io/badge/Download-armeabi--v7a-2563EB?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-armeabi-v7a-release.apk) |
+| **Android (`x86_64`)** | Emulators & x86_64 tablets | APK | [![Download x86_64](https://img.shields.io/badge/Download-x86__64-7C3AED?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-x86_64-release.apk) |
+| **Android (Universal)** | `arm64-v8a`, `armeabi-v7a`, `x86_64` | APK | [![Download Universal](https://img.shields.io/badge/Download-Universal_APK-0F766E?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-universal-release.apk) |
+| **Android (Play Bundle)** | All ABIs | AAB | [![Download AAB](https://img.shields.io/badge/Download-App_Bundle-059669?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-release.aab) |
+| **Linux** | `x86_64` | `.tar.gz` | [![Download Linux](https://img.shields.io/badge/Download-Linux_x86__64-FCC624?logo=linux&logoColor=black)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-linux-x86_64.tar.gz) |
+| **Windows** | `x86_64` | `.zip` | [![Download Windows](https://img.shields.io/badge/Download-Windows_x86__64-0078D6?logo=windows&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-windows-x86_64.zip) |
+| **macOS** | Universal (`arm64` + `x86_64`) | `.zip` | [![Download macOS](https://img.shields.io/badge/Download-macOS_Universal-000000?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-macos-universal.zip) |
+| **iOS & iPadOS** | `arm64` (unsigned) | `.ipa` | [![Download iOS/iPadOS](https://img.shields.io/badge/Download-iOS_%2F_iPadOS_IPA-0D96F6?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-ios-ipados-unsigned.ipa) |
+
+> **Note:** Unsigned iOS/iPadOS `.ipa` builds require sideloading or signing with an Apple Developer certificate. Web builds are currently omitted because Isar 3.x uses 64-bit schema integer literals incompatible with `dart2js`.
 
 ---
 
