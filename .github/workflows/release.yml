@@ -103,6 +103,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: nuget/setup-nuget@v2
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -113,10 +114,7 @@ jobs:
         shell: pwsh
         run: |
           flutter pub get
-          flutter build windows --release `
-            --build-number=${{ env.BUILD_NUMBER }} `
-            --dart-define=API_BASE_URL=${{ env.API_BASE_URL }} `
-            --dart-define=GOOGLE_WEB_CLIENT_ID=${{ env.GOOGLE_WEB_CLIENT_ID }}
+          flutter build windows --release --build-number=${{ env.BUILD_NUMBER }} --dart-define=API_BASE_URL=${{ env.API_BASE_URL }} --dart-define=GOOGLE_WEB_CLIENT_ID=${{ env.GOOGLE_WEB_CLIENT_ID }}
       - name: Package Windows archive
         shell: pwsh
         run: |
