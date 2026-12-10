@@ -241,7 +241,7 @@ export async function registerAuthRoutes(
     }
   });
 
-  // 1b. Browser OAuth fragment relay for desktop Google Sign-In
+  // 1b. Browser OAuth fragment relay for desktop and mobile fallback Google Sign-In
   app.get('/v1/auth/google/callback', async (_request, reply) => {
     reply.header(
       'Content-Security-Policy',
@@ -250,33 +250,48 @@ export async function registerAuthRoutes(
     reply.type('text/html; charset=utf-8');
     return reply.send(`<!DOCTYPE html>
 <html>
-  <head><meta charset="utf-8"><title>FinTrack Google Sign-In</title></head>
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>FinTrack Google Sign-In</title></head>
   <body style="font-family:sans-serif;text-align:center;padding:48px;color:#0f172a;">
     <h2>Completing FinTrack Sign-In...</h2>
-    <p id="status">Redirecting back to FinTrack desktop app.</p>
+    <p id="status">Redirecting back to FinTrack.</p>
+    <p style="margin-top:24px;">
+      <a id="returnLink" href="#" style="display:none;padding:12px 24px;border-radius:10px;background:#0f172a;color:#ffffff;text-decoration:none;font-weight:600;">Return to FinTrack</a>
+    </p>
     <script>
       (function () {
         var params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
         var query = new URLSearchParams(window.location.search);
         var stateRaw = params.get('state') || query.get('state') || '';
         var port = 0;
+        var mode = '';
         try {
           var padded = stateRaw.replace(/-/g, '+').replace(/_/g, '/');
           while (padded.length % 4) padded += '=';
           var parsed = JSON.parse(atob(padded));
           port = Number(parsed.port || 0);
+          mode = String(parsed.mode || '');
         } catch (e) {}
-        if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+        var target = null;
+        if (mode === 'app') {
+          target = new URL('fintrack://auth/callback');
+        } else if (Number.isInteger(port) && port >= 1024 && port <= 65535) {
+          target = new URL('http://127.0.0.1:' + port + '/callback');
+        }
+        if (!target) {
           document.getElementById('status').textContent = 'Invalid OAuth callback state. You may close this tab.';
           return;
         }
-        var target = new URL('http://127.0.0.1:' + port + '/callback');
         var idToken = params.get('id_token');
         var err = params.get('error') || query.get('error');
         var errDesc = params.get('error_description') || query.get('error_description');
         if (idToken) target.searchParams.set('id_token', idToken);
         if (stateRaw) target.searchParams.set('state', stateRaw);
         if (err) target.searchParams.set('error', errDesc || err);
+        var returnLink = document.getElementById('returnLink');
+        if (returnLink) {
+          returnLink.href = target.toString();
+          returnLink.style.display = 'inline-block';
+        }
         window.location.replace(target.toString());
       })();
     </script>

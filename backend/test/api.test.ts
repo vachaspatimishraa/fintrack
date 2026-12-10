@@ -487,7 +487,7 @@ test('OtpDeliveryService formats branded HTML and text for OTP and important ema
   assert.ok(String(sentMails[1].html).includes('Password Changed Successfully'));
 });
 
-test('GET /v1/auth/google/callback serves desktop OAuth relay page cleanly', async () => {
+test('GET /v1/auth/google/callback serves desktop and mobile app OAuth relay page cleanly', async () => {
   const { app } = await setupTestApp();
   const res = await app.inject({
     method: 'GET',
@@ -496,6 +496,8 @@ test('GET /v1/auth/google/callback serves desktop OAuth relay page cleanly', asy
   assert.equal(res.statusCode, 200);
   assert.ok(String(res.headers['content-type']).includes('text/html'));
   assert.ok(res.body.includes('window.location.replace'));
+  assert.ok(res.body.includes('fintrack://auth/callback'));
+  assert.ok(res.body.includes('http://127.0.0.1:'));
   await app.close();
 });
 

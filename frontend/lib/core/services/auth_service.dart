@@ -9,18 +9,99 @@ import 'package:fintrack/core/config/env.dart';
 import 'package:fintrack/core/network/api_client.dart';
 
 class AuthService {
+  static const MethodChannel _authChannel = MethodChannel('com.fintrack.app/auth');
+
   final FinTrackApiClient? _apiClient;
+  final Future<bool> Function(Uri uri)? _externalUrlLauncher;
   bool _googleSignInInitialized = false;
 
-  AuthService({FinTrackApiClient? apiClient}) : _apiClient = apiClient;
+  AuthService({
+    FinTrackApiClient? apiClient,
+    Future<bool> Function(Uri uri)? externalUrlLauncher,
+  })  : _apiClient = apiClient,
+        _externalUrlLauncher = externalUrlLauncher;
 
-  static bool get _usesNativeGooglePlugin =>
-      kIsWeb ||
-      (defaultTargetPlatform != TargetPlatform.linux &&
-          defaultTargetPlatform != TargetPlatform.windows);
+  static bool get _usesNativeGooglePlugin {
+    if (kIsWeb) return true;
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return true;
+      case TargetPlatform.iOS:
+        return Env.googleIosClientId.isNotEmpty;
+      case TargetPlatform.macOS:
+      case TargetPlatform.linux:
+      case TargetPlatform.windows:
+      case TargetPlatform.fuchsia:
+        return false;
+    }
+  }
 
-  /// Google Sign-In works natively on mobile/web and via browser OAuth on desktop.
+  static bool get _usesMobileAppCallback =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
+  /// Google Sign-In works natively on mobile/web with an automatic browser OAuth fallback across all targets.
   static bool get supportsGoogleSignIn => true;
+
+  @visibleForTesting
+  static bool shouldFallbackFromNativeGoogleSignIn(Object error) {
+    if (error is MissingPluginException || error is UnimplementedError) {
+      return true;
+    }
+    if (error is GoogleSignInException) {
+      return error.code != GoogleSignInExceptionCode.canceled &&
+          error.code != GoogleSignInExceptionCode.interrupted;
+    }
+    if (error is PlatformException) {
+      final code = error.code.toLowerCase();
+      final msg = (error.message ?? '').toLowerCase();
+      if (code.contains('cancel') || msg.contains('canceled') || msg.contains('cancelled')) {
+        return false;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  @visibleForTesting
+  static Uri buildGoogleAuthUri({
+    required String baseUrl,
+    required String clientId,
+    required String nonce,
+    required String state,
+  }) {
+    final normalizedBase = baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    return Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
+      'client_id': clientId,
+      'redirect_uri': '$normalizedBase/v1/auth/google/callback',
+      'response_type': 'id_token',
+      'scope': 'openid email profile',
+      'nonce': nonce,
+      'state': state,
+      'prompt': 'select_account',
+    });
+  }
+
+  @visibleForTesting
+  static String extractIdTokenFromCallbackUri(Uri callbackUri, String expectedState) {
+    final params = <String, String>{...callbackUri.queryParameters};
+    if (callbackUri.fragment.isNotEmpty) {
+      params.addAll(Uri.splitQueryString(callbackUri.fragment));
+    }
+
+    final error = params['error'];
+    if (error != null && error.isNotEmpty) {
+      throw BackendAuthException('GOOGLE_AUTH_FAILED', error);
+    }
+
+    final returnedState = params['state'];
+    final idToken = params['id_token'];
+    if (returnedState != expectedState || idToken == null || idToken.isEmpty) {
+      throw const BackendAuthException('MISSING_ID_TOKEN', 'No Google ID token returned.');
+    }
+    return idToken;
+  }
 
   AuthUser? get currentUser => _apiClient?.currentUser;
   bool get hasSession => _apiClient?.refreshToken != null || _apiClient?.currentUser != null;
@@ -54,34 +135,7 @@ class AuthService {
     }
   }
 
-  Future<AuthUser> signInWithGoogle() async {
-    final client = _requireClient();
-
-    if (!_usesNativeGooglePlugin) {
-      return _signInWithGoogleDesktop(client);
-    }
-
-    await _ensureGoogleSignInInitialized();
-
-    if (!GoogleSignIn.instance.supportsAuthenticate()) {
-      return _signInWithGoogleDesktop(client);
-    }
-
-    late final GoogleSignInAccount googleUser;
-    try {
-      googleUser = await GoogleSignIn.instance.authenticate();
-    } on MissingPluginException {
-      return _signInWithGoogleDesktop(client);
-    } on UnimplementedError {
-      return _signInWithGoogleDesktop(client);
-    }
-
-    final googleAuth = googleUser.authentication;
-    final idToken = googleAuth.idToken;
-    if (idToken == null) {
-      throw const BackendAuthException('MISSING_ID_TOKEN', 'No Google ID token returned.');
-    }
-
+  Future<AuthUser> _exchangeGoogleIdToken(FinTrackApiClient client, String idToken) async {
     final payload = await client.postJson(
       '/v1/auth/google',
       body: {'idToken': idToken},
@@ -91,7 +145,42 @@ class AuthService {
     return client.currentUser!;
   }
 
-  Future<AuthUser> _signInWithGoogleDesktop(FinTrackApiClient client) async {
+  Future<AuthUser> signInWithGoogle() async {
+    final client = _requireClient();
+
+    if (!_usesNativeGooglePlugin) {
+      return _signInWithBrowserOAuth(client);
+    }
+
+    try {
+      await _ensureGoogleSignInInitialized();
+
+      if (!GoogleSignIn.instance.supportsAuthenticate()) {
+        return await _signInWithBrowserOAuth(client);
+      }
+
+      final googleUser = await GoogleSignIn.instance.authenticate();
+      final idToken = googleUser.authentication.idToken;
+      if (idToken == null || idToken.isEmpty) {
+        return await _signInWithBrowserOAuth(client);
+      }
+
+      return await _exchangeGoogleIdToken(client, idToken);
+    } catch (e) {
+      if (shouldFallbackFromNativeGoogleSignIn(e)) {
+        debugPrint('[AUTH] Native Google Sign-In unavailable ($e); falling back to browser OAuth.');
+        return _signInWithBrowserOAuth(client);
+      }
+      if (e is GoogleSignInException &&
+          (e.code == GoogleSignInExceptionCode.canceled ||
+              e.code == GoogleSignInExceptionCode.interrupted)) {
+        throw const BackendAuthException('GOOGLE_CANCELED', 'Google Sign-In canceled.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<AuthUser> _signInWithBrowserOAuth(FinTrackApiClient client) async {
     if (Env.googleWebClientId.isEmpty) {
       throw const BackendAuthException(
         'GOOGLE_NOT_CONFIGURED',
@@ -99,23 +188,87 @@ class AuthService {
       );
     }
 
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    if (_usesMobileAppCallback) {
+      return _signInWithMobileAppOAuth(client);
+    }
+    return _signInWithDesktopLoopbackOAuth(client);
+  }
+
+  String _generateNonce() {
     final rng = Random.secure();
     final nonceBytes = List<int>.generate(24, (_) => rng.nextInt(256));
-    final nonce = base64UrlEncode(nonceBytes).replaceAll('=', '');
-    final statePayload = jsonEncode({'port': server.port, 'nonce': nonce});
-    final state = base64UrlEncode(utf8.encode(statePayload)).replaceAll('=', '');
+    return base64UrlEncode(nonceBytes).replaceAll('=', '');
+  }
 
-    final redirectUri = '${client.baseUrl}/v1/auth/google/callback';
-    final authUri = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
-      'client_id': Env.googleWebClientId,
-      'redirect_uri': redirectUri,
-      'response_type': 'id_token',
-      'scope': 'openid email profile',
-      'nonce': nonce,
-      'state': state,
-      'prompt': 'select_account',
+  String _encodeState(Map<String, dynamic> stateMap) {
+    return base64UrlEncode(utf8.encode(jsonEncode(stateMap))).replaceAll('=', '');
+  }
+
+  Future<AuthUser> _signInWithMobileAppOAuth(FinTrackApiClient client) async {
+    final nonce = _generateNonce();
+    final state = _encodeState({'mode': 'app', 'nonce': nonce});
+    final authUri = buildGoogleAuthUri(
+      baseUrl: client.baseUrl,
+      clientId: Env.googleWebClientId,
+      nonce: nonce,
+      state: state,
+    );
+
+    final idTokenCompleter = Completer<String>();
+    void handleCallbackUrl(String? rawUrl) {
+      if (rawUrl == null || rawUrl.isEmpty || idTokenCompleter.isCompleted) return;
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null) return;
+      try {
+        idTokenCompleter.complete(extractIdTokenFromCallbackUri(uri, state));
+      } catch (err) {
+        idTokenCompleter.completeError(err);
+      }
+    }
+
+    _authChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onAuthCallback') {
+        handleCallbackUrl(call.arguments as String?);
+      }
     });
+
+    try {
+      // Clear any stale callback queued prior to this sign-in attempt.
+      try {
+        await _authChannel.invokeMethod<String>('consumePendingAuthCallback');
+      } catch (_) {}
+
+      final launched = await _openExternalBrowser(authUri);
+      if (!launched) {
+        throw const BackendAuthException(
+          'BROWSER_LAUNCH_FAILED',
+          'Could not open browser for Google Sign-In.',
+        );
+      }
+
+      final idToken = await idTokenCompleter.future.timeout(
+        const Duration(minutes: 3),
+        onTimeout: () => throw const BackendAuthException(
+          'GOOGLE_TIMEOUT',
+          'Google Sign-In canceled or timed out.',
+        ),
+      );
+      return await _exchangeGoogleIdToken(client, idToken);
+    } finally {
+      _authChannel.setMethodCallHandler(null);
+    }
+  }
+
+  Future<AuthUser> _signInWithDesktopLoopbackOAuth(FinTrackApiClient client) async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final nonce = _generateNonce();
+    final state = _encodeState({'port': server.port, 'nonce': nonce});
+    final authUri = buildGoogleAuthUri(
+      baseUrl: client.baseUrl,
+      clientId: Env.googleWebClientId,
+      nonce: nonce,
+      state: state,
+    );
 
     final idTokenCompleter = Completer<String>();
     final subscription = server.listen((request) async {
@@ -126,12 +279,19 @@ class AuthService {
         return;
       }
 
-      final error = request.uri.queryParameters['error'];
-      final returnedState = request.uri.queryParameters['state'];
-      final idToken = request.uri.queryParameters['id_token'];
-
       request.response.headers.contentType = ContentType.html;
-      if (error != null && error.isNotEmpty) {
+      try {
+        final idToken = extractIdTokenFromCallbackUri(request.uri, state);
+        request.response.write(
+          '<html><body style="font-family:sans-serif;text-align:center;padding:48px;color:#0f172a;">'
+          '<h2>Signed in to FinTrack</h2>'
+          '<p>You can close this browser tab and return to FinTrack.</p></body></html>',
+        );
+        await request.response.close();
+        if (!idTokenCompleter.isCompleted) {
+          idTokenCompleter.complete(idToken);
+        }
+      } catch (err) {
         request.response.write(
           '<html><body style="font-family:sans-serif;text-align:center;padding:48px;">'
           '<h2>Sign-in could not be completed</h2>'
@@ -139,36 +299,8 @@ class AuthService {
         );
         await request.response.close();
         if (!idTokenCompleter.isCompleted) {
-          idTokenCompleter.completeError(
-            BackendAuthException('GOOGLE_AUTH_FAILED', error),
-          );
+          idTokenCompleter.completeError(err);
         }
-        return;
-      }
-
-      if (returnedState != state || idToken == null || idToken.isEmpty) {
-        request.response.write(
-          '<html><body style="font-family:sans-serif;text-align:center;padding:48px;">'
-          '<h2>Invalid Google Sign-In response</h2>'
-          '<p>You may close this tab and retry in FinTrack.</p></body></html>',
-        );
-        await request.response.close();
-        if (!idTokenCompleter.isCompleted) {
-          idTokenCompleter.completeError(
-            const BackendAuthException('MISSING_ID_TOKEN', 'No Google ID token returned.'),
-          );
-        }
-        return;
-      }
-
-      request.response.write(
-        '<html><body style="font-family:sans-serif;text-align:center;padding:48px;color:#0f172a;">'
-        '<h2>Signed in to FinTrack</h2>'
-        '<p>You can close this browser tab and return to FinTrack.</p></body></html>',
-      );
-      await request.response.close();
-      if (!idTokenCompleter.isCompleted) {
-        idTokenCompleter.complete(idToken);
       }
     });
 
@@ -189,13 +321,7 @@ class AuthService {
         ),
       );
 
-      final payload = await client.postJson(
-        '/v1/auth/google',
-        body: {'idToken': idToken},
-        requiresAuth: false,
-      );
-      await client.applySessionPayload(payload);
-      return client.currentUser!;
+      return await _exchangeGoogleIdToken(client, idToken);
     } finally {
       await subscription.cancel();
       await server.close(force: true);
@@ -355,18 +481,40 @@ class AuthService {
   }
 
   Future<bool> _openExternalBrowser(Uri uri) async {
+    if (_externalUrlLauncher != null) {
+      return _externalUrlLauncher(uri);
+    }
     try {
-      final ProcessResult res;
-      if (Platform.isLinux) {
-        res = await Process.run('xdg-open', [uri.toString()]);
-      } else if (Platform.isMacOS) {
-        res = await Process.run('open', [uri.toString()]);
-      } else if (Platform.isWindows) {
-        res = await Process.run('cmd', ['/c', 'start', '', uri.toString()]);
-      } else {
-        return false;
+      if (Platform.isAndroid || Platform.isIOS) {
+        final opened = await _authChannel.invokeMethod<bool>(
+          'launchExternalUrl',
+          {'url': uri.toString()},
+        );
+        return opened == true;
       }
-      return res.exitCode == 0;
+      if (Platform.isLinux) {
+        final res = await Process.run('xdg-open', [uri.toString()]);
+        return res.exitCode == 0;
+      }
+      if (Platform.isMacOS) {
+        final res = await Process.run('open', [uri.toString()]);
+        return res.exitCode == 0;
+      }
+      if (Platform.isWindows) {
+        // Use rundll32 directly so cmd.exe does not truncate the URL at '&' characters.
+        final res = await Process.run('rundll32', [
+          'url.dll,FileProtocolHandler',
+          uri.toString(),
+        ]);
+        if (res.exitCode == 0) return true;
+        final escaped = uri.toString().replaceAll("'", "''");
+        final psRes = await Process.run(
+          'powershell',
+          ['-NoProfile', '-Command', "Start-Process '$escaped'"],
+        );
+        return psRes.exitCode == 0;
+      }
+      return false;
     } catch (_) {
       return false;
     }

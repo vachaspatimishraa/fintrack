@@ -117,13 +117,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
   Future<void> _init() async {
     state = const AuthState.loading();
     try {
-      await _sessionService.refreshSessionIfNeeded();
-
       final user = _repository.currentUser;
       final isGuest = _sessionService.isGuestModeEnabled();
 
       if (user != null) {
         await _handleAuthenticatedUser(user);
+        unawaited(_sessionService.refreshSessionIfNeeded());
       } else if (isGuest) {
         state = const AuthState.guest();
       } else {
@@ -168,7 +167,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e, st) {
       debugPrint('[AUTH] loginWithGoogle error: $e\n$st');
       final msg = e.toString();
-      if (msg.contains('canceled') || msg.contains('cancelled')) {
+      final isCanceled = (e is BackendAuthException && e.code == 'GOOGLE_CANCELED') ||
+          msg.toLowerCase().contains('canceled') ||
+          msg.toLowerCase().contains('cancelled');
+      if (isCanceled) {
         state = prevState.status == AuthStatus.guest
             ? const AuthState.guest()
             : const AuthState.unauthenticated();

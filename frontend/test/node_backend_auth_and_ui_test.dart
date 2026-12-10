@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:fintrack/core/constants/routes.dart';
@@ -464,6 +466,99 @@ void main() {
       expect(find.text('HOME_SCREEN'), findsOneWidget);
       expect(find.text('Create your FinTrack ID'), findsNothing);
       expect(find.text('Continue with Google'), findsNothing);
+    });
+  });
+
+  group('Cross-Device Google OAuth & Fallback Helpers', () {
+    test('shouldFallbackFromNativeGoogleSignIn falls back on config/plugin errors but not user cancel', () {
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          const GoogleSignInException(
+            code: GoogleSignInExceptionCode.clientConfigurationError,
+            description: 'SHA-1 mismatch',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          const GoogleSignInException(
+            code: GoogleSignInExceptionCode.unknownError,
+            description: 'Credential Manager failed',
+          ),
+        ),
+        isTrue,
+      );
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          PlatformException(code: 'sign_in_failed', message: 'ApiException: 10'),
+        ),
+        isTrue,
+      );
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          MissingPluginException('missing'),
+        ),
+        isTrue,
+      );
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          const GoogleSignInException(
+            code: GoogleSignInExceptionCode.canceled,
+          ),
+        ),
+        isFalse,
+      );
+      expect(
+        AuthService.shouldFallbackFromNativeGoogleSignIn(
+          PlatformException(code: 'CANCELED', message: 'User canceled'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('buildGoogleAuthUri and extractIdTokenFromCallbackUri validate state and tokens', () {
+      final uri = AuthService.buildGoogleAuthUri(
+        baseUrl: 'https://fintrack-backend-agez.onrender.com/',
+        clientId: 'web-client-id',
+        nonce: 'nonce-123',
+        state: 'state-abc',
+      );
+      expect(uri.host, 'accounts.google.com');
+      expect(
+        uri.queryParameters['redirect_uri'],
+        'https://fintrack-backend-agez.onrender.com/v1/auth/google/callback',
+      );
+      expect(uri.queryParameters['response_type'], 'id_token');
+      expect(uri.queryParameters['state'], 'state-abc');
+
+      final queryCallback = Uri.parse(
+        'fintrack://auth/callback?id_token=google-tok-1&state=state-abc',
+      );
+      expect(AuthService.extractIdTokenFromCallbackUri(queryCallback, 'state-abc'), 'google-tok-1');
+
+      final fragmentCallback = Uri.parse(
+        'fintrack://auth/callback#id_token=google-tok-2&state=state-abc',
+      );
+      expect(
+        AuthService.extractIdTokenFromCallbackUri(fragmentCallback, 'state-abc'),
+        'google-tok-2',
+      );
+
+      expect(
+        () => AuthService.extractIdTokenFromCallbackUri(
+          Uri.parse('fintrack://auth/callback?id_token=x&state=wrong'),
+          'state-abc',
+        ),
+        throwsA(isA<BackendAuthException>()),
+      );
+      expect(
+        () => AuthService.extractIdTokenFromCallbackUri(
+          Uri.parse('fintrack://auth/callback?error=access_denied&state=state-abc'),
+          'state-abc',
+        ),
+        throwsA(isA<BackendAuthException>()),
+      );
     });
   });
 }

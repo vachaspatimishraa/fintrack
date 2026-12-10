@@ -72,5 +72,18 @@
 	<string>FinTrack requires photo library access to upload receipt images and export financial statements.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>FinTrack uses your location to automatically tag transactions with where the expense occurred.</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>com.fintrack.app.auth</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>fintrack</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
