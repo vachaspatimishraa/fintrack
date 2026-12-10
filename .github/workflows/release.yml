@@ -19,7 +19,7 @@ env:
   FLUTTER_VERSION: '3.47.9'
   API_BASE_URL: 'https://fintrack-backend-agez.onrender.com'
   GOOGLE_WEB_CLIENT_ID: '141496772864-7v9h9kaqrs3fv7o9qqf8gjng1ungu9qr.apps.googleusercontent.com'
-  BUILD_NUMBER: '2004'
+  BUILD_NUMBER: '2005'
 
 jobs:
   android:
@@ -39,6 +39,20 @@ jobs:
       - name: Install dependencies
         working-directory: frontend
         run: flutter pub get
+      - name: Configure Android signing keystore (optional)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > frontend/android/app/release-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release-keystore.jks\n' \
+              "$ANDROID_KEYSTORE_PASSWORD" \
+              "$ANDROID_KEY_PASSWORD" \
+              "$ANDROID_KEY_ALIAS" > frontend/android/key.properties
+          fi
       - name: Build Android APKs and AAB
         working-directory: frontend
         run: |
@@ -195,7 +209,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
-          name: FinTrack v1.0.0+2004
+          name: FinTrack v1.0.0+${{ env.BUILD_NUMBER }}
           overwrite_files: true
           fail_on_unmatched_files: true
           body: |
