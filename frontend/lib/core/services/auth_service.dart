@@ -338,6 +338,11 @@ class AuthService {
         );
       } catch (_) {}
     }
+    if (_usesNativeGooglePlugin && _googleSignInInitialized) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
     await client.clearSession();
   }
 

@@ -26,6 +26,17 @@ class SettingsScreen extends ConsumerWidget {
     final authState = ref.watch(authProvider);
     final user = authState.user;
 
+    ref.listen<AuthState>(authProvider, (previous, next) {
+      if (next.errorMessage != null && next.errorMessage != previous?.errorMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(next.errorMessage!),
+            backgroundColor: Theme.of(context).colorScheme.error,
+          ),
+        );
+      }
+    });
+
     return Scaffold(
       appBar: AppBar(
         title: Text(context.translate('settings')),
@@ -124,9 +135,19 @@ class SettingsScreen extends ConsumerWidget {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => ref.read(authControllerProvider).loginWithGoogle(),
-                  icon: const Icon(Icons.account_circle_outlined),
-                  label: const Text('Sign in with Google'),
+                  onPressed: status == AuthStatus.loading
+                      ? null
+                      : () => ref.read(authControllerProvider).loginWithGoogle(),
+                  icon: status == AuthStatus.loading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.account_circle_outlined),
+                  label: Text(
+                    status == AuthStatus.loading ? 'Signing in...' : 'Sign in with Google',
+                  ),
                 ),
               ),
             ],

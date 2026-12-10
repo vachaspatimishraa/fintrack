@@ -122,9 +122,9 @@ export class OtpDeliveryService {
       host: this.env.SMTP_HOST,
       port,
       secure: (this.env.SMTP_SECURE && port === this.env.SMTP_PORT) || port === 465,
-      connectionTimeout: 7000,
-      greetingTimeout: 7000,
-      socketTimeout: 10000,
+      connectionTimeout: 6000,
+      greetingTimeout: 6000,
+      socketTimeout: 8000,
       auth: this.env.SMTP_USER
         ? {
             user: this.env.SMTP_USER,
@@ -132,6 +132,20 @@ export class OtpDeliveryService {
           }
         : undefined,
     });
+  }
+
+  private async _withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<T>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`${label} timeout after ${ms}ms`)), ms);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   get isSmtpConfigured(): boolean {
@@ -198,11 +212,15 @@ export class OtpDeliveryService {
     };
 
     try {
-      await this.transporter.sendMail(mail);
+      await this._withTimeout(this.transporter.sendMail(mail), 8000, 'SMTP sendMail');
       return 'smtp';
     } catch (err) {
       if (this.brevoFallbackTransporter && isSmtpConnectionError(err)) {
-        await this.brevoFallbackTransporter.sendMail(mail);
+        await this._withTimeout(
+          this.brevoFallbackTransporter.sendMail(mail),
+          8000,
+          'SMTP 2525 fallback sendMail',
+        );
         return 'smtp';
       }
       throw err;

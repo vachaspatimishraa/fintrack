@@ -28,6 +28,10 @@ class AppInitializer {
 
     await _isarService.initialize();
 
+    if (BackendConfigService.isConfigured) {
+      unawaited(BackendConfigService.warmUp());
+    }
+
     return prefs;
   }
 }

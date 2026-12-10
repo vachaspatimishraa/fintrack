@@ -84,7 +84,7 @@ class BackendAuthException implements Exception {
 }
 
 class FinTrackApiClient {
-  static const _requestTimeout = Duration(seconds: 60);
+  static const _requestTimeout = Duration(seconds: 120);
   static const _keyAccessToken = 'fintrack_api_access_token';
   static const _keyRefreshToken = 'fintrack_api_refresh_token';
   static const _keyExpiresAt = 'fintrack_api_expires_at';
@@ -405,6 +405,16 @@ class FinTrackApiClient {
   void dispose() {
     if (!_authController.isClosed) _authController.close();
   }
+
+  /// Sends a lightweight health ping to wake cold-started free-tier backends.
+  Future<void> warmUp() async {
+    if (!isConfigured) return;
+    try {
+      await _http
+          .get(Uri.parse('$baseUrl/health'))
+          .timeout(const Duration(seconds: 120));
+    } catch (_) {}
+  }
 }
 
 class BackendConfigService {
@@ -418,6 +428,10 @@ class BackendConfigService {
     if (!_initialized && !isConfigured) return null;
     _client ??= FinTrackApiClient(baseUrl: BackendConfig.baseUrl);
     return _client;
+  }
+
+  static Future<void> warmUp() async {
+    await clientOrNull?.warmUp();
   }
 
   Future<void> initialize() async {

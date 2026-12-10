@@ -1,3 +1,4 @@
+import dns from 'node:dns';
 import type pg from 'pg';
 import { buildApp } from './app.js';
 import { loadDefaultBackendEnvFiles, loadEnv } from './config/env.js';
@@ -8,6 +9,7 @@ import { MemoryFinTrackStore } from './store/memory-store.js';
 import { PostgresFinTrackStore } from './store/postgres-store.js';
 
 async function start() {
+  dns.setDefaultResultOrder('ipv4first');
   loadDefaultBackendEnvFiles();
   const env = loadEnv();
 
