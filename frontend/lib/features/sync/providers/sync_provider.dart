@@ -62,6 +62,7 @@ class SyncState {
 class SyncNotifier extends StateNotifier<SyncState> {
   final SyncService _syncService;
   final Ref _ref;
+  DateTime? _lastSyncAttemptAt;
 
   SyncNotifier(this._syncService, this._ref) : super(SyncState(isSyncing: false, pendingCount: 0)) {
     _init();
@@ -87,6 +88,7 @@ class SyncNotifier extends StateNotifier<SyncState> {
   }
 
   Future<void> triggerSync() async {
+    _lastSyncAttemptAt = DateTime.now();
     state = state.copyWith(isSyncing: true, errorMessage: null);
     try {
       await _syncService.triggerSync();
@@ -96,6 +98,18 @@ class SyncNotifier extends StateNotifier<SyncState> {
     } catch (e) {
       state = state.copyWith(isSyncing: false, errorMessage: e.toString());
     }
+  }
+
+  /// Syncs when resuming on one device so changes made on another device appear cleanly.
+  Future<void> triggerSyncIfDue({
+    Duration minInterval = const Duration(seconds: 15),
+  }) async {
+    if (state.isSyncing) return;
+    final last = _lastSyncAttemptAt;
+    if (last != null && DateTime.now().difference(last) < minInterval) {
+      return;
+    }
+    await triggerSync();
   }
 }
 

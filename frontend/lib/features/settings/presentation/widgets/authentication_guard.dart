@@ -7,6 +7,7 @@ import 'package:fintrack/core/services/biometric_service.dart';
 import 'package:fintrack/core/services/screenshot_protection_service.dart';
 import 'package:fintrack/core/utils/translations.dart';
 import 'package:fintrack/features/auth/providers/auth_provider.dart';
+import 'package:fintrack/features/sync/providers/sync_provider.dart';
 import 'package:fintrack/features/settings/presentation/widgets/forgot_pin_sheet.dart';
 import 'package:fintrack/features/settings/presentation/widgets/pin_pad_widget.dart';
 import 'package:fintrack/features/settings/providers/security_provider.dart';
@@ -67,6 +68,9 @@ class _AuthenticationGuardState extends ConsumerState<AuthenticationGuard>
       ref.read(lockProvider.notifier).handleAppPaused();
     } else if (state == AppLifecycleState.resumed) {
       ref.read(lockProvider.notifier).handleAppResumed();
+      if (ref.read(authProvider).status == AuthStatus.authenticated) {
+        unawaited(ref.read(syncStatusProvider.notifier).triggerSyncIfDue());
+      }
     }
   }
 

@@ -680,7 +680,7 @@ export async function registerAuthRoutes(
     return reply.send(await issueSessionTokens(store, env, user));
   });
 
-  // 9. Logout
+  // 9. Logout (only invalidates this device's refresh session)
   app.post('/v1/auth/logout', async (request, reply) => {
     const schema = z.object({ refreshToken: z.string().optional() });
     const parsed = schema.safeParse(request.body ?? {});
@@ -689,7 +689,9 @@ export async function registerAuthRoutes(
         hashRefreshToken(parsed.data.refreshToken),
       );
       if (existing) {
-        await store.revokeRefreshTokenById(existing.id);
+        // Delete rather than marking revoked so a stale post-logout refresh attempt on this
+        // device does not trip rotated-token reuse detection and revoke other signed-in devices.
+        await store.deleteRefreshTokenById(existing.id);
       }
     }
     return reply.send({ ok: true });

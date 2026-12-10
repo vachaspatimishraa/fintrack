@@ -60,6 +60,7 @@ export interface FinTrackStore {
   createRefreshToken(userId: string, tokenHash: string, expiresAt: Date): Promise<RefreshTokenRecord>;
   findRefreshTokenByHash(tokenHash: string): Promise<RefreshTokenRecord | null>;
   revokeRefreshTokenById(id: string): Promise<void>;
+  deleteRefreshTokenById(id: string): Promise<void>;
   revokeAllUserRefreshTokens(userId: string): Promise<void>;
 
   pushSyncBatch(userId: string, batch: SyncBatchPayload): Promise<void>;

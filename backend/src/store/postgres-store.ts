@@ -219,6 +219,10 @@ export class PostgresFinTrackStore implements FinTrackStore {
     await this.pool.query('UPDATE refresh_tokens SET revoked_at = NOW() WHERE id = $1', [id]);
   }
 
+  async deleteRefreshTokenById(id: string): Promise<void> {
+    await this.pool.query('DELETE FROM refresh_tokens WHERE id = $1', [id]);
+  }
+
   async revokeAllUserRefreshTokens(userId: string): Promise<void> {
     await this.pool.query(
       'UPDATE refresh_tokens SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL',

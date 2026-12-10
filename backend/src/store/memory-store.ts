@@ -277,6 +277,12 @@ export class MemoryFinTrackStore implements FinTrackStore {
     }
   }
 
+  async deleteRefreshTokenById(id: string): Promise<void> {
+    if (this.refreshTokens.delete(id)) {
+      await this.persist();
+    }
+  }
+
   async revokeAllUserRefreshTokens(userId: string): Promise<void> {
     const now = new Date().toISOString();
     let changed = false;

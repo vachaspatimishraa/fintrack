@@ -562,3 +562,103 @@ test('OTP endpoints enforce a 2.5-minute (150s) resend cooldown', async () => {
 
   await app.close();
 });
+
+test('Same user ID can stay signed in across multiple devices, sync changes, and log out one device independently', async () => {
+  const { app, otpDelivery } = await setupTestApp();
+
+  await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: {
+      channel: 'email',
+      target: 'multi@elvyntra.com',
+      purpose: 'signup',
+    },
+  });
+  const signupOtp = otpDelivery.sent.at(-1)!.code;
+  await app.inject({
+    method: 'POST',
+    url: '/v1/auth/register',
+    payload: {
+      displayName: 'Multi Device User',
+      email: 'multi@elvyntra.com',
+      password: 'Password123!',
+      otpChannel: 'email',
+      otpCode: signupOtp,
+    },
+  });
+
+  // Device A & Device B both sign into the exact same account
+  const deviceALogin = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    payload: { identifier: 'multi@elvyntra.com', password: 'Password123!' },
+  });
+  const deviceBLogin = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    payload: { identifier: 'multi@elvyntra.com', password: 'Password123!' },
+  });
+  assert.equal(deviceALogin.statusCode, 200);
+  assert.equal(deviceBLogin.statusCode, 200);
+
+  const sessionA = deviceALogin.json();
+  const sessionB = deviceBLogin.json();
+  assert.equal(sessionA.user.id, sessionB.user.id);
+  assert.notEqual(sessionA.refreshToken, sessionB.refreshToken);
+
+  // Device A pushes a wallet, Device B pulls it cleanly
+  const now = new Date().toISOString();
+  const pushA = await app.inject({
+    method: 'POST',
+    url: '/v1/sync/push',
+    headers: { authorization: `Bearer ${sessionA.accessToken}` },
+    payload: {
+      accounts: [
+        {
+          id: 'multi-acc-1',
+          name: 'Shared Wallet',
+          type: 'Bank',
+          balance: 4500,
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+    },
+  });
+  assert.equal(pushA.statusCode, 200);
+
+  const pullB = await app.inject({
+    method: 'GET',
+    url: '/v1/sync/pull',
+    headers: { authorization: `Bearer ${sessionB.accessToken}` },
+  });
+  assert.equal(pullB.statusCode, 200);
+  assert.equal(pullB.json().accounts.length, 1);
+  assert.equal(pullB.json().accounts[0].name, 'Shared Wallet');
+
+  // Device A signs out -> only Device A's refresh token is revoked; Device B still refreshes and reads data
+  const logoutA = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/logout',
+    payload: { refreshToken: sessionA.refreshToken },
+  });
+  assert.equal(logoutA.statusCode, 200);
+
+  const refreshA = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/refresh',
+    payload: { refreshToken: sessionA.refreshToken },
+  });
+  assert.equal(refreshA.statusCode, 401);
+
+  const refreshB = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/refresh',
+    payload: { refreshToken: sessionB.refreshToken },
+  });
+  assert.equal(refreshB.statusCode, 200);
+  assert.equal(refreshB.json().user.id, sessionB.user.id);
+
+  await app.close();
+});
