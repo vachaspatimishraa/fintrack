@@ -19,7 +19,7 @@ env:
   FLUTTER_VERSION: '3.47.9'
   API_BASE_URL: 'https://fintrack-backend-agez.onrender.com'
   GOOGLE_WEB_CLIENT_ID: '141496772864-7v9h9kaqrs3fv7o9qqf8gjng1ungu9qr.apps.googleusercontent.com'
-  BUILD_NUMBER: '2005'
+  BUILD_NUMBER: '2006'
 
 jobs:
   android:
@@ -215,7 +215,7 @@ jobs:
           body: |
             ## FinTrack by Elvyntra — Multi-Platform Release
 
-            Includes the LoginScreen GoRouter navigation fix, numeric sync parsing fix, and 2.5-minute OTP resend cooldown.
+            Includes multi-device simultaneous login & foreground-resume sync, LoginScreen GoRouter navigation fix, numeric sync parsing fix, and 2.5-minute OTP resend cooldown.
 
             ### Included Builds
             - **Android**: `FinTrack-arm64-v8a-release.apk`, `FinTrack-armeabi-v7a-release.apk`, `FinTrack-x86_64-release.apk`, `FinTrack-universal-release.apk`, `FinTrack-release.aab`
