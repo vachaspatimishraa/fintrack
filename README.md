@@ -11,15 +11,15 @@ Manage multi-wallet accounts, transactions, budgets, savings goals, analytics, a
 [![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon_16+-4169E1?logo=postgresql&logoColor=white)](https://neon.tech)
-[![Release](https://img.shields.io/badge/Release-v1.0.0+2005-success)](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack)
-[![Tests](https://img.shields.io/badge/Tests-364%20Flutter%20%2B%209%20Backend-brightgreen)](#verification)
+[![Release](https://img.shields.io/badge/Release-v1.0.0+2007-success)](https://github.com/vachaspatimishraa/fintrack/releases/latest)
+[![Tests](https://img.shields.io/badge/Tests-366%20Flutter%20%2B%2010%20Backend-brightgreen)](#verification)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
 <br />
 
-[![Download FinTrack APK](https://img.shields.io/badge/Download_APK-Android_Universal-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-universal-release.apk)
+[![Download FinTrack APK](https://img.shields.io/badge/Download_APK-Android_Universal-16A34A?style=for-the-badge&logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-universal-release.apk)
 &nbsp;
-[![All Platform Builds](https://img.shields.io/badge/GitHub-All_Downloads-1F2937?style=for-the-badge&logo=github&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack)
+[![All Platform Builds](https://img.shields.io/badge/GitHub-All_Downloads-1F2937?style=for-the-badge&logo=github&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest)
 
 </div>
 
@@ -27,22 +27,26 @@ Manage multi-wallet accounts, transactions, budgets, savings goals, analytics, a
 
 ## Download
 
-Download the latest multi-platform builds from the [FinTrack GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/tag/FinTrack) (automated via [release.yml](.github/workflows/release.yml)):
+Download the latest **`FinTrack v1.0.0+2007`** multi-platform builds from the [FinTrack Latest GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/latest) (automated via [release.yml](.github/workflows/release.yml)):
 
-| Platform | Target Architecture | Format | Download |
-| --- | --- | --- | --- |
-| **Android (Recommended)** | 64-bit ARM (`arm64-v8a`) | APK | [![Download arm64-v8a](https://img.shields.io/badge/Download-arm64--v8a-16A34A?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-arm64-v8a-release.apk) |
-| **Android (32-bit ARM)** | 32-bit ARM (`armeabi-v7a`) | APK | [![Download armeabi-v7a](https://img.shields.io/badge/Download-armeabi--v7a-2563EB?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-armeabi-v7a-release.apk) |
-| **Android (`x86_64`)** | Emulators & x86_64 tablets | APK | [![Download x86_64](https://img.shields.io/badge/Download-x86__64-7C3AED?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-x86_64-release.apk) |
-| **Android (Universal)** | `arm64-v8a`, `armeabi-v7a`, `x86_64` | APK | [![Download Universal](https://img.shields.io/badge/Download-Universal_APK-0F766E?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-universal-release.apk) |
-| **Android (Play Store)** | All ABIs | AAB | [![Download AAB](https://img.shields.io/badge/Download-App_Bundle-059669?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-release.aab) |
-| **Linux** | `x86_64` | `.tar.gz` | [![Download Linux](https://img.shields.io/badge/Download-Linux_x86__64-FCC624?logo=linux&logoColor=black)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-linux-x86_64.tar.gz) |
-| **macOS** | Universal (`arm64` + `x86_64`) | `.zip` | [![Download macOS](https://img.shields.io/badge/Download-macOS_Universal-000000?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-macos-universal.zip) |
-| **iOS & iPadOS** | `arm64` (unsigned) | `.ipa` | [![Download iOS/iPadOS](https://img.shields.io/badge/Download-iOS_%2F_iPadOS_IPA-0D96F6?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/download/FinTrack/FinTrack-ios-ipados-unsigned.ipa) |
+| Platform | Target Architecture | Format | Size | Download |
+| --- | --- | --- | ---: | --- |
+| **Android (Recommended)** | 64-bit ARM (`arm64-v8a`) | APK | 32.64 MiB | [![Download arm64-v8a](https://img.shields.io/badge/Download-arm64--v8a-16A34A?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-arm64-v8a-release.apk) |
+| **Android (32-bit ARM)** | 32-bit ARM (`armeabi-v7a`) | APK | 30.81 MiB | [![Download armeabi-v7a](https://img.shields.io/badge/Download-armeabi--v7a-2563EB?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-armeabi-v7a-release.apk) |
+| **Android (`x86_64`)** | Emulators & x86_64 tablets | APK | 34.36 MiB | [![Download x86_64](https://img.shields.io/badge/Download-x86__64-7C3AED?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-x86_64-release.apk) |
+| **Android (Universal)** | `arm64-v8a`, `armeabi-v7a`, `x86_64` | APK | 80.09 MiB | [![Download Universal](https://img.shields.io/badge/Download-Universal_APK-0F766E?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-universal-release.apk) |
+| **Android (Play Store)** | All ABIs | AAB | 77.13 MiB | [![Download AAB](https://img.shields.io/badge/Download-App_Bundle-059669?logo=android&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-release.aab) |
+| **Windows** | `x86_64` | `.zip` | 20.49 MiB | [![Download Windows](https://img.shields.io/badge/Download-Windows_x86__64-0078D4?logo=windows&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-windows-x86_64.zip) |
+| **Linux** | `x86_64` | `.tar.gz` | 18.06 MiB | [![Download Linux](https://img.shields.io/badge/Download-Linux_x86__64-FCC624?logo=linux&logoColor=black)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-linux-x86_64.tar.gz) |
+| **macOS** | Universal (`arm64` + `x86_64`) | `.zip` | 30.18 MiB | [![Download macOS](https://img.shields.io/badge/Download-macOS_Universal-000000?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-macos-universal.zip) |
+| **iOS & iPadOS** | `arm64` (unsigned) | `.ipa` | 17.48 MiB | [![Download iOS/iPadOS](https://img.shields.io/badge/Download-iOS_%2F_iPadOS_IPA-0D96F6?logo=apple&logoColor=white)](https://github.com/vachaspatimishraa/fintrack/releases/latest/download/FinTrack-ios-ipados-unsigned.ipa) |
 
 > **Platform Notes:**
+> - **Android**: Use `FinTrack-arm64-v8a-release.apk` on modern 64-bit phones/tablets, or `FinTrack-universal-release.apk` if unsure. Includes native Google Sign-In with automatic Chrome OAuth deep-link fallback (`fintrack://auth/callback`).
+> - **Windows & Linux**: Extract the archive (`FinTrack-windows-x86_64.zip` or `FinTrack-linux-x86_64.tar.gz`) and launch `fintrack`.
+> - **macOS**: Extract `FinTrack-macos-universal.zip` (Apple Silicon + Intel) and move `fintrack.app` to Applications. Includes sandbox network client/server entitlements.
 > - **iOS & iPadOS**: `FinTrack-ios-ipados-unsigned.ipa` is built with `--no-codesign` (`TARGETED_DEVICE_FAMILY = "1,2"`) and must be sideloaded or signed with an Apple Developer certificate.
-> - **Windows & Web**: Windows CI currently hits an upstream `flutter build windows` CMake/NuGet step failure on `windows-latest`; Web `dart2js` is omitted because Isar 3.x uses 64-bit schema integer literals and native FFI libraries not supported in JavaScript.
+> - **Web (`dart2js`)**: Omitted because Isar 3.x uses 64-bit schema integer literals and native FFI libraries not supported in browser JavaScript.
 
 ---
 
@@ -65,11 +69,11 @@ Every core operation completes in local **Isar** first without requiring interne
 - **Isolate Exports & Local Backup (`ExportOptimizer`)**:
   - Offload **PDF**, **Excel (`.xlsx`)**, and **CSV** report exports to background Dart isolates (`max 50 MB`)
   - Manual JSON backup export, `sha256` verification, restore, and full data deletion controls
-- **Multi-Channel Auth & Email OTP (`Brevo API` + `SMTP`)**:
-  - **Google Sign-In** (native Credential Manager on Android/iOS + loopback browser OAuth relay on Desktop)
-  - **Email/Phone + Password** sign-in (`scrypt` salted hashes)
+- **Multi-Channel Auth & Multi-Device Sync (`Brevo API` + `SMTP`)**:
+  - **Google Sign-In** across all platforms (native Credential Manager on Android/iOS with automatic `fintrack://auth/callback` browser OAuth fallback, and loopback browser OAuth relay on Windows/macOS/Linux)
+  - **Email/Phone + Password** sign-in (`scrypt` salted hashes) with simultaneous multi-device sessions and per-device logout isolation
   - **Email OTP** account registration & password reset with a **2.5-minute (150s) resend cooldown** across backend (`429 OTP_COOLDOWN`) and UI (`Resend (2:30)`)
-  - Short-lived JWT access tokens + rotating SHA-256 refresh tokens + cold-start backend warm-up
+  - Short-lived JWT access tokens + rotating SHA-256 refresh tokens + automatic foreground-resume delta sync
 - **Batched Delta Sync & Supabase ETL**:
   - Ordered sync (`accounts` → `categories` → `budgets` → `goals` → `transactions`) via `POST /v1/sync/push` and `GET /v1/sync/pull`
   - Standalone Supabase-to-PostgreSQL data + receipt migration script (`backend/src/scripts/migrate-from-supabase.ts`)
@@ -104,7 +108,7 @@ fintrack/
 │   │   │                       # onboarding, reports, settings, splash, sync, transactions
 │   │   ├── shared/             # Adaptive layouts & shared UI widgets
 │   │   └── main.dart
-│   └── test/                   # 364 Flutter unit & widget tests
+│   └── test/                   # 366 Flutter unit & widget tests
 └── backend/                    # Node.js + Fastify + PostgreSQL API
     ├── Dockerfile              # Multi-stage Node 22 production container
     ├── sql/001_init.sql        # PostgreSQL schema & auto-migrations
@@ -116,7 +120,7 @@ fintrack/
     │   ├── scripts/            # migrate-from-supabase CLI
     │   ├── services/           # Google verifier, Brevo API / SMTP OTP delivery, receipt storage
     │   └── store/              # PostgresFinTrackStore & MemoryFinTrackStore
-    └── test/                   # 9 backend integration & ETL tests
+    └── test/                   # 10 backend integration & ETL tests
 ```
 
 ## Getting Started
@@ -181,10 +185,10 @@ flutter build appbundle --release --no-pub \
 ## Verification
 
 ```bash
-# Backend TypeScript build & tests (9/9 passing)
+# Backend TypeScript build & tests (10/10 passing)
 cd backend && npm run build && npm test
 
-# Frontend analyzer & full unit/widget test suite (364/364 passing)
+# Frontend analyzer & full unit/widget test suite (366/366 passing)
 cd frontend && flutter analyze --no-pub && flutter test --no-pub
 ```
 
