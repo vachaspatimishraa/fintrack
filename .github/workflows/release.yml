@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 env:
-  FLUTTER_VERSION: '3.47.9'
+  FLUTTER_VERSION: '3.50.3'
   API_BASE_URL: 'https://fintrack-backend-agez.onrender.com'
   GOOGLE_WEB_CLIENT_ID: '141496772864-7v9h9kaqrs3fv7o9qqf8gjng1ungu9qr.apps.googleusercontent.com'
   BUILD_NUMBER: '2007'
