@@ -22,8 +22,10 @@ import {
   normalizeEmail,
   normalizePhone,
   signAccessToken,
+  verifyAccessToken,
   verifyPassword,
 } from '../utils/crypto.js';
+import { LoginAttemptGuard } from '../utils/login-guard.js';
 
 const MAX_OTP_ATTEMPTS = 5;
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -168,6 +170,7 @@ export async function registerAuthRoutes(
 ): Promise<void> {
   const { env, store, googleVerifier, otpDelivery, receiptStorage } = deps;
   const requireAuth = createRequireAuth(env);
+  const loginGuard = new LoginAttemptGuard(5, 5 * 60 * 1000);
 
   const notifyImportantEmail = (
     user: Pick<UserRecord, 'email' | 'displayName'>,
@@ -300,7 +303,10 @@ export async function registerAuthRoutes(
   });
 
   // 2. Request OTP (Email only)
-  app.post('/v1/auth/otp/request', async (request, reply) => {
+  app.post(
+    '/v1/auth/otp/request',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
     const schema = z.object({
       channel: z.literal('email'),
       target: z.string().min(3),
@@ -446,114 +452,189 @@ export async function registerAuthRoutes(
     return reply.code(201).send(await issueSessionTokens(store, env, user));
   });
 
-  // 4. Direct OTP verify endpoint (email signup / contact verify)
-  app.post('/v1/auth/otp/verify', async (request, reply) => {
-    const schema = z.object({
-      channel: z.literal('email'),
-      target: z.string().min(3),
-      purpose: z.enum(['signup', 'verify_contact']),
-      otpCode: z.string().length(6),
-      displayName: z.string().trim().min(1).max(80).optional(),
-      email: z.string().email().optional(),
-      phone: z.string().min(8).optional(),
-      password: z.string().min(8).max(128).optional(),
-    });
-    const parsed = schema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Invalid OTP verification payload.' });
-    }
-
-    let normalizedTarget: string;
-    try {
-      normalizedTarget = normalizeTarget(parsed.data.channel, parsed.data.target);
-    } catch (err) {
-      return reply.code(400).send({
-        error: 'INVALID_TARGET',
-        message: err instanceof Error ? err.message : 'Invalid contact target.',
+  // 4. Direct OTP verify endpoint (email signup / authenticated contact verify)
+  app.post(
+    '/v1/auth/otp/verify',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const schema = z.object({
+        channel: z.literal('email'),
+        target: z.string().min(3),
+        purpose: z.enum(['signup', 'verify_contact']),
+        otpCode: z.string().length(6),
+        displayName: z.string().trim().min(1).max(80).optional(),
+        email: z.string().email().optional(),
+        phone: z.string().min(8).optional(),
+        password: z.string().min(8).max(128).optional(),
       });
-    }
+      const parsed = schema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Invalid OTP verification payload.' });
+      }
 
-    const otpCheck = await verifyAndConsumeOtp(
-      store,
-      env,
-      parsed.data.channel,
-      normalizedTarget,
-      parsed.data.purpose,
-      parsed.data.otpCode,
-    );
-    if (!otpCheck.ok) {
-      return reply.code(otpCheck.status).send({ error: 'OTP_INVALID', message: otpCheck.message });
-    }
+      let authedUserId: string | null = null;
+      if (parsed.data.purpose === 'verify_contact') {
+        const header = request.headers.authorization;
+        if (!header || !header.startsWith('Bearer ')) {
+          return reply.code(401).send({
+            error: 'UNAUTHORIZED',
+            message: 'Authentication is required to verify a contact.',
+          });
+        }
+        try {
+          const decoded = verifyAccessToken(header.slice('Bearer '.length).trim(), env.JWT_ACCESS_SECRET);
+          authedUserId = decoded.sub;
+        } catch {
+          return reply.code(401).send({ error: 'UNAUTHORIZED', message: 'Invalid or expired token.' });
+        }
+      }
 
-    let user = await store.findUserByEmail(normalizedTarget);
+      let normalizedTarget: string;
+      try {
+        normalizedTarget = normalizeTarget(parsed.data.channel, parsed.data.target);
+      } catch (err) {
+        return reply.code(400).send({
+          error: 'INVALID_TARGET',
+          message: err instanceof Error ? err.message : 'Invalid contact target.',
+        });
+      }
 
-    if (!user) {
       let phone: string | null = null;
       if (parsed.data.phone) {
-        phone = normalizePhone(parsed.data.phone);
+        try {
+          phone = normalizePhone(parsed.data.phone);
+        } catch (err) {
+          return reply.code(400).send({
+            error: 'INVALID_PHONE',
+            message: err instanceof Error ? err.message : 'Invalid phone number.',
+          });
+        }
       }
 
-      user = await store.createUser({
-        displayName: parsed.data.displayName ?? 'FinTrack User',
-        email: normalizedTarget,
-        phone,
-        passwordHash: parsed.data.password ? await hashPassword(parsed.data.password) : null,
-        emailVerified: true,
-        phoneVerified: false,
-      });
-      notifyImportantEmail(user, 'welcome');
-    } else {
-      user =
-        (await store.updateUser(user.id, {
-          emailVerified: true,
-        })) ?? user;
-    }
+      const existingByEmail = await store.findUserByEmail(normalizedTarget);
+      if (parsed.data.purpose === 'signup') {
+        if (existingByEmail) {
+          return reply.code(409).send({
+            error: 'ACCOUNT_EXISTS',
+            message: 'An account with this email already exists.',
+          });
+        }
+        if (phone && (await store.findUserByPhone(phone))) {
+          return reply.code(409).send({
+            error: 'PHONE_EXISTS',
+            message: 'Phone number is already registered.',
+          });
+        }
+      } else if (existingByEmail && existingByEmail.id !== authedUserId) {
+        return reply.code(409).send({
+          error: 'EMAIL_EXISTS',
+          message: 'This email is already associated with another account.',
+        });
+      }
 
-    return reply.send(await issueSessionTokens(store, env, user));
-  });
+      const otpCheck = await verifyAndConsumeOtp(
+        store,
+        env,
+        parsed.data.channel,
+        normalizedTarget,
+        parsed.data.purpose,
+        parsed.data.otpCode,
+      );
+      if (!otpCheck.ok) {
+        return reply.code(otpCheck.status).send({ error: 'OTP_INVALID', message: otpCheck.message });
+      }
+
+      let user: UserRecord | null = null;
+      if (parsed.data.purpose === 'verify_contact') {
+        const current = await store.findUserById(authedUserId!);
+        if (!current) {
+          return reply.code(404).send({ error: 'USER_NOT_FOUND', message: 'Account not found.' });
+        }
+        user =
+          (await store.updateUser(current.id, {
+            email: normalizedTarget,
+            emailVerified: true,
+          })) ?? current;
+      } else {
+        user = await store.createUser({
+          displayName: parsed.data.displayName ?? 'FinTrack User',
+          email: normalizedTarget,
+          phone,
+          passwordHash: parsed.data.password ? await hashPassword(parsed.data.password) : null,
+          emailVerified: true,
+          phoneVerified: false,
+        });
+        notifyImportantEmail(user, 'welcome');
+      }
+
+      return reply.send(await issueSessionTokens(store, env, user));
+    },
+  );
 
   // 5. Email or Phone + Password Login
-  app.post('/v1/auth/login', async (request, reply) => {
-    const schema = z.object({
-      identifier: z.string().trim().min(3),
-      password: z.string().min(1),
-    });
-    const parsed = schema.safeParse(request.body);
-    if (!parsed.success) {
-      return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Email/phone and password required.' });
-    }
+  app.post(
+    '/v1/auth/login',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
+      const schema = z.object({
+        identifier: z.string().trim().min(3).max(254),
+        password: z.string().min(1).max(128),
+      });
+      const parsed = schema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Email/phone and password required.' });
+      }
 
-    const { identifier, password } = parsed.data;
-    let user: UserRecord | null = null;
-    if (isEmailLike(identifier)) {
-      user = await store.findUserByEmail(normalizeEmail(identifier));
-    } else {
-      try {
-        user = await store.findUserByPhone(normalizePhone(identifier));
-      } catch {
+      const { identifier, password } = parsed.data;
+      const guardKey = `${request.ip}:${identifier.toLowerCase()}`;
+      const lockState = loginGuard.checkBlocked(guardKey);
+      if (lockState.blocked) {
+        reply.header('Retry-After', String(lockState.retryAfterSeconds));
+        return reply.code(429).send({
+          error: 'ACCOUNT_LOCKED',
+          retryAfterSeconds: lockState.retryAfterSeconds,
+          message: `Too many failed login attempts. Try again in ${lockState.retryAfterSeconds} seconds.`,
+        });
+      }
+
+      let user: UserRecord | null = null;
+      if (isEmailLike(identifier)) {
+        user = await store.findUserByEmail(normalizeEmail(identifier));
+      } else {
+        try {
+          user = await store.findUserByPhone(normalizePhone(identifier));
+        } catch {
+          loginGuard.recordFailure(guardKey);
+          return reply.code(401).send({ error: 'INVALID_CREDENTIALS', message: 'Invalid credentials.' });
+        }
+      }
+
+      if (!user || !user.passwordHash) {
+        loginGuard.recordFailure(guardKey);
+        return reply.code(401).send({
+          error: 'INVALID_CREDENTIALS',
+          message: 'Invalid credentials or account uses Google/OTP login.',
+        });
+      }
+
+      const valid = await verifyPassword(password, user.passwordHash);
+      if (!valid) {
+        loginGuard.recordFailure(guardKey);
         return reply.code(401).send({ error: 'INVALID_CREDENTIALS', message: 'Invalid credentials.' });
       }
-    }
 
-    if (!user || !user.passwordHash) {
-      return reply.code(401).send({
-        error: 'INVALID_CREDENTIALS',
-        message: 'Invalid credentials or account uses Google/OTP login.',
-      });
-    }
+      loginGuard.clear(guardKey);
+      notifyImportantEmail(user, 'login_alert', 'Method: Email/Phone & Password');
 
-    const valid = await verifyPassword(password, user.passwordHash);
-    if (!valid) {
-      return reply.code(401).send({ error: 'INVALID_CREDENTIALS', message: 'Invalid credentials.' });
-    }
-
-    notifyImportantEmail(user, 'login_alert', 'Method: Email/Phone & Password');
-
-    return reply.send(await issueSessionTokens(store, env, user));
-  });
+      return reply.send(await issueSessionTokens(store, env, user));
+    },
+  );
 
   // 6. Forgot Password (request reset OTP)
-  app.post('/v1/auth/password/forgot', async (request, reply) => {
+  app.post(
+    '/v1/auth/password/forgot',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
     const schema = z.object({
       channel: z.literal('email'),
       target: z.string().min(3),
@@ -610,7 +691,10 @@ export async function registerAuthRoutes(
   });
 
   // 7. Reset Password with OTP
-  app.post('/v1/auth/password/reset', async (request, reply) => {
+  app.post(
+    '/v1/auth/password/reset',
+    { config: { rateLimit: { max: 5, timeWindow: '1 minute' } } },
+    async (request, reply) => {
     const schema = z.object({
       channel: z.literal('email'),
       target: z.string().min(3),

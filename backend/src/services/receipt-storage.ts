@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -57,7 +58,8 @@ export class ReceiptStorageService {
     transactionUuid: string,
     ext: 'jpg' | 'png',
   ): string {
-    return `${this.cleanSegment(userId)}/${this.cleanSegment(accountId)}/${this.cleanSegment(year)}/${this.cleanSegment(month)}/${this.cleanSegment(transactionUuid)}.${ext}`;
+    const randomSuffix = crypto.randomBytes(8).toString('hex');
+    return `${this.cleanSegment(userId)}/${this.cleanSegment(accountId)}/${this.cleanSegment(year)}/${this.cleanSegment(month)}/${this.cleanSegment(transactionUuid)}-${randomSuffix}.${ext}`;
   }
 
   /**

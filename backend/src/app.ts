@@ -3,6 +3,7 @@ import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import type { AppEnv } from './config/env.js';
+import { registerAdminRoutes } from './routes/admin.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerReceiptRoutes } from './routes/receipts.js';
 import { registerSyncRoutes } from './routes/sync.js';
@@ -36,7 +37,49 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     bodyLimit: 12 * 1024 * 1024, // 12 MiB for sync batches & receipt uploads
   });
 
-  await app.register(cors, { origin: true });
+  const allowedOrigins = new Set<string>();
+  try {
+    allowedOrigins.add(new URL(env.APP_BASE_URL).origin);
+  } catch {
+    // Ignore malformed APP_BASE_URL; Zod already enforces valid URL.
+  }
+  for (const rawOrigin of env.ALLOWED_ORIGINS.split(',')) {
+    const trimmed = rawOrigin.trim();
+    if (trimmed) {
+      try {
+        allowedOrigins.add(new URL(trimmed).origin);
+      } catch {
+        // Ignore invalid origin entries.
+      }
+    }
+  }
+
+  await app.register(cors, {
+    credentials: false,
+    origin: (origin, cb) => {
+      // Allow non-browser / same-origin requests with no Origin header.
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      if (allowedOrigins.has(origin)) {
+        cb(null, true);
+        return;
+      }
+      if (env.NODE_ENV !== 'production') {
+        try {
+          const parsed = new URL(origin);
+          if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
+            cb(null, true);
+            return;
+          }
+        } catch {
+          // Reject malformed Origin.
+        }
+      }
+      cb(null, false);
+    },
+  });
   await app.register(helmet);
   if (env.NODE_ENV !== 'test') {
     await app.register(rateLimit, {
@@ -88,6 +131,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   });
   await registerSyncRoutes(app, { env, store, receiptStorage });
   await registerReceiptRoutes(app, { env, storage: receiptStorage });
+  await registerAdminRoutes(app, { env, store, receiptStorage });
 
   return app;
 }

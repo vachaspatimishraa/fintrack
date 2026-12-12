@@ -8,6 +8,8 @@ import type {
   UpdateUserInput,
 } from './data-store.js';
 import type {
+  AdminStats,
+  AdminUserSummary,
   OtpChannel,
   OtpCodeRecord,
   OtpPurpose,
@@ -389,5 +391,90 @@ export class MemoryFinTrackStore implements FinTrackStore {
       this.tables[table].delete(key);
     }
     await this.persist();
+  }
+
+  private countTableRowsForUser(userId: string, table: SyncEntityTable): number {
+    let count = 0;
+    for (const row of this.tables[table].values()) {
+      if (row.user_id === userId && row.is_deleted !== true) count++;
+    }
+    return count;
+  }
+
+  async listUsersForAdmin(options?: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ users: AdminUserSummary[]; total: number }> {
+    const search = options?.search?.trim().toLowerCase() ?? '';
+    const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
+    const offset = Math.max(options?.offset ?? 0, 0);
+
+    const nowMs = Date.now();
+    const filtered = Array.from(this.users.values())
+      .filter((u) => {
+        if (!search) return true;
+        return (
+          u.id.toLowerCase().includes(search) ||
+          (u.email?.toLowerCase().includes(search) ?? false) ||
+          (u.phone?.toLowerCase().includes(search) ?? false) ||
+          u.displayName.toLowerCase().includes(search)
+        );
+      })
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+    const slice = filtered.slice(offset, offset + limit).map((u) => {
+      let activeSessionsCount = 0;
+      for (const token of this.refreshTokens.values()) {
+        if (token.userId === u.id && !token.revokedAt && Date.parse(token.expiresAt) > nowMs) {
+          activeSessionsCount++;
+        }
+      }
+      return {
+        id: u.id,
+        email: u.email,
+        phone: u.phone,
+        displayName: u.displayName,
+        avatarUrl: u.avatarUrl,
+        emailVerified: u.emailVerified,
+        phoneVerified: u.phoneVerified,
+        hasPassword: Boolean(u.passwordHash),
+        hasGoogle: Boolean(u.googleSub),
+        createdAt: u.createdAt,
+        updatedAt: u.updatedAt,
+        accountsCount: this.countTableRowsForUser(u.id, 'accounts'),
+        transactionsCount: this.countTableRowsForUser(u.id, 'transactions'),
+        budgetsCount: this.countTableRowsForUser(u.id, 'budgets'),
+        goalsCount: this.countTableRowsForUser(u.id, 'goals'),
+        activeSessionsCount,
+      };
+    });
+
+    return { users: slice, total: filtered.length };
+  }
+
+  async getAdminStats(): Promise<AdminStats> {
+    let verifiedEmails = 0;
+    let googleUsers = 0;
+    for (const u of this.users.values()) {
+      if (u.emailVerified) verifiedEmails++;
+      if (u.googleSub) googleUsers++;
+    }
+    const countNonDeleted = (table: SyncEntityTable) => {
+      let n = 0;
+      for (const row of this.tables[table].values()) {
+        if (row.is_deleted !== true) n++;
+      }
+      return n;
+    };
+    return {
+      totalUsers: this.users.size,
+      verifiedEmails,
+      googleUsers,
+      totalAccounts: countNonDeleted('accounts'),
+      totalTransactions: countNonDeleted('transactions'),
+      totalBudgets: countNonDeleted('budgets'),
+      totalGoals: countNonDeleted('goals'),
+    };
   }
 }

@@ -1,4 +1,6 @@
 import type {
+  AdminStats,
+  AdminUserSummary,
   OtpChannel,
   OtpCodeRecord,
   OtpPurpose,
@@ -47,6 +49,12 @@ export interface FinTrackStore {
   createUser(input: CreateUserInput): Promise<UserRecord>;
   updateUser(id: string, patch: UpdateUserInput): Promise<UserRecord | null>;
   deleteUserCascade(id: string): Promise<void>;
+  listUsersForAdmin(options?: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ users: AdminUserSummary[]; total: number }>;
+  getAdminStats(): Promise<AdminStats>;
 
   createOtp(input: CreateOtpInput): Promise<OtpCodeRecord>;
   findLatestActiveOtp(

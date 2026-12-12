@@ -25,6 +25,28 @@ export interface PublicUser {
   phoneVerified: boolean;
 }
 
+export interface AdminUserSummary extends PublicUser {
+  hasPassword: boolean;
+  hasGoogle: boolean;
+  createdAt: string;
+  updatedAt: string;
+  accountsCount: number;
+  transactionsCount: number;
+  budgetsCount: number;
+  goalsCount: number;
+  activeSessionsCount: number;
+}
+
+export interface AdminStats {
+  totalUsers: number;
+  verifiedEmails: number;
+  googleUsers: number;
+  totalAccounts: number;
+  totalTransactions: number;
+  totalBudgets: number;
+  totalGoals: number;
+}
+
 export interface OtpCodeRecord {
   id: string;
   channel: OtpChannel;

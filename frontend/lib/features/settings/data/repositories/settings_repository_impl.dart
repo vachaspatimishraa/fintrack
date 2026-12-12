@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:fintrack/features/settings/domain/entities/settings_entity.dart';
@@ -130,8 +131,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
   Future<bool> verifyPin(String pin) async {
     final stored = await _secureStorage.getPinHash();
     if (stored == null) return false;
-    final candidateHash = _hashSecret(pin, stored.salt);
-    return _constantTimeEquals(candidateHash, stored.hash);
+    return _verifySecret(pin, stored.salt, stored.hash);
   }
 
   @override
@@ -165,8 +165,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
     if (stored == null) return false;
     final normalized = _normalizeRecoveryKey(key);
     if (normalized.isEmpty) return false;
-    final candidateHash = _hashSecret(normalized, stored.salt);
-    return _constantTimeEquals(candidateHash, stored.hash);
+    return _verifySecret(normalized, stored.salt, stored.hash);
   }
 
   @override
@@ -193,8 +192,7 @@ class SettingsRepositoryImpl implements SettingsRepository {
     if (stored == null) return false;
     final normalized = _normalizeSecurityAnswer(answer);
     if (normalized.isEmpty) return false;
-    final candidateHash = _hashSecret(normalized, stored.salt);
-    return _constantTimeEquals(candidateHash, stored.hash);
+    return _verifySecret(normalized, stored.salt, stored.hash);
   }
 
   @override
@@ -217,9 +215,68 @@ class SettingsRepositoryImpl implements SettingsRepository {
     return answer.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
   }
 
+  static const int _pbkdf2Iterations = 100000;
+
   String _hashSecret(String secret, String salt) {
-    final bytes = utf8.encode('$salt:$secret');
-    return sha256.convert(bytes).toString();
+    final derived = _pbkdf2HmacSha256(
+      utf8.encode(secret),
+      utf8.encode(salt),
+      _pbkdf2Iterations,
+      32,
+    );
+    return 'pbkdf2\$$_pbkdf2Iterations\$${base64UrlEncode(derived)}';
+  }
+
+  bool _verifySecret(String secret, String salt, String storedHash) {
+    if (storedHash.startsWith('pbkdf2\$')) {
+      final parts = storedHash.split('\$');
+      if (parts.length != 3) return false;
+      final iterations = int.tryParse(parts[1]);
+      if (iterations == null || iterations <= 0) return false;
+      final derived = _pbkdf2HmacSha256(
+        utf8.encode(secret),
+        utf8.encode(salt),
+        iterations,
+        32,
+      );
+      final candidate = 'pbkdf2\$$iterations\$${base64UrlEncode(derived)}';
+      return _constantTimeEquals(candidate, storedHash);
+    }
+    // Legacy single-round salted SHA-256 fallback for previously saved PINs.
+    final legacyHash = sha256.convert(utf8.encode('$salt:$secret')).toString();
+    return _constantTimeEquals(legacyHash, storedHash);
+  }
+
+  Uint8List _pbkdf2HmacSha256(
+    List<int> password,
+    List<int> salt,
+    int iterations,
+    int keyLength,
+  ) {
+    final hmac = Hmac(sha256, password);
+    const hashLen = 32;
+    final blockCount = (keyLength + hashLen - 1) ~/ hashLen;
+    final result = BytesBuilder(copy: false);
+
+    for (var block = 1; block <= blockCount; block++) {
+      final blockSalt = Uint8List(salt.length + 4);
+      blockSalt.setRange(0, salt.length, salt);
+      blockSalt[salt.length] = (block >> 24) & 0xff;
+      blockSalt[salt.length + 1] = (block >> 16) & 0xff;
+      blockSalt[salt.length + 2] = (block >> 8) & 0xff;
+      blockSalt[salt.length + 3] = block & 0xff;
+
+      var u = Uint8List.fromList(hmac.convert(blockSalt).bytes);
+      final t = Uint8List.fromList(u);
+      for (var i = 1; i < iterations; i++) {
+        u = Uint8List.fromList(hmac.convert(u).bytes);
+        for (var j = 0; j < hashLen; j++) {
+          t[j] ^= u[j];
+        }
+      }
+      result.add(t);
+    }
+    return Uint8List.sublistView(result.toBytes(), 0, keyLength);
   }
 
   bool _constantTimeEquals(String a, String b) {

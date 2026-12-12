@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,12 +9,12 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_BASE_URL: z.string().url().default('http://localhost:8080'),
   DATABASE_URL: z.string().default(''),
-  DATABASE_SSL: z.enum(['auto', 'true', 'false']).default('auto'),
-  JWT_ACCESS_SECRET: z.string().min(16).default('dev-only-fintrack-access-secret-key-change-me'),
-  JWT_REFRESH_SECRET: z.string().min(16).default('dev-only-fintrack-refresh-secret-key-change-me'),
-  RECEIPT_SIGNING_SECRET: z.string().min(16).default('dev-only-fintrack-receipt-secret-key-change-me'),
+  DATABASE_SSL: z.enum(['auto', 'true', 'false', 'no-verify']).default('auto'),
+  JWT_ACCESS_SECRET: z.string().min(16),
+  JWT_REFRESH_SECRET: z.string().min(16),
+  RECEIPT_SIGNING_SECRET: z.string().min(16),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(3650),
   GOOGLE_WEB_CLIENT_ID: z.string().default(''),
   SMTP_HOST: z.string().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
@@ -40,6 +41,10 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v === 'true'),
+  ADMIN_EMAIL: z.string().default(''),
+  ADMIN_PASSWORD: z.string().default(''),
+  ADMIN_JWT_SECRET: z.string().default(''),
+  ALLOWED_ORIGINS: z.string().default(''),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
@@ -78,17 +83,23 @@ export function loadDefaultBackendEnvFiles(): void {
 }
 
 export function loadEnv(source: Record<string, string | undefined> = process.env): AppEnv {
-  const parsed = envSchema.parse(source);
+  const effectiveSource =
+    source.NODE_ENV === 'test'
+      ? {
+          ...source,
+          JWT_ACCESS_SECRET: source.JWT_ACCESS_SECRET || crypto.randomBytes(32).toString('hex'),
+          JWT_REFRESH_SECRET: source.JWT_REFRESH_SECRET || crypto.randomBytes(32).toString('hex'),
+          RECEIPT_SIGNING_SECRET:
+            source.RECEIPT_SIGNING_SECRET || crypto.randomBytes(32).toString('hex'),
+        }
+      : source;
+  const parsed = envSchema.parse(effectiveSource);
   if (parsed.NODE_ENV === 'production') {
-    if (
-      parsed.JWT_ACCESS_SECRET.startsWith('dev-only-') ||
-      parsed.JWT_REFRESH_SECRET.startsWith('dev-only-') ||
-      parsed.RECEIPT_SIGNING_SECRET.startsWith('dev-only-')
-    ) {
-      throw new Error('Production deployment requires explicit JWT and receipt signing secrets.');
-    }
     if (!parsed.DATABASE_URL) {
       throw new Error('DATABASE_URL is required in production.');
+    }
+    if (parsed.ALLOW_DEV_OTP_ECHO) {
+      throw new Error('ALLOW_DEV_OTP_ECHO cannot be enabled in production.');
     }
   }
   return parsed;

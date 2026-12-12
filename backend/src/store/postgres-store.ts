@@ -6,6 +6,8 @@ import type {
   UpdateUserInput,
 } from './data-store.js';
 import type {
+  AdminStats,
+  AdminUserSummary,
   OtpChannel,
   OtpCodeRecord,
   OtpPurpose,
@@ -582,5 +584,96 @@ export class PostgresFinTrackStore implements FinTrackStore {
     } else {
       await client.query(`DELETE FROM ${table} WHERE id = $1 AND user_id = $2`, [id, userId]);
     }
+  }
+
+  async listUsersForAdmin(options?: {
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<{ users: AdminUserSummary[]; total: number }> {
+    const search = options?.search?.trim() ?? '';
+    const limit = Math.min(Math.max(options?.limit ?? 50, 1), 200);
+    const offset = Math.max(options?.offset ?? 0, 0);
+
+    const hasSearch = search.length > 0;
+    const like = `%${search}%`;
+
+    const countRes = await this.pool.query(
+      hasSearch
+        ? `SELECT COUNT(*)::int AS total FROM users
+           WHERE id::text ILIKE $1 OR COALESCE(email, '') ILIKE $1 OR COALESCE(phone, '') ILIKE $1 OR display_name ILIKE $1`
+        : `SELECT COUNT(*)::int AS total FROM users`,
+      hasSearch ? [like] : [],
+    );
+    const total = Number(countRes.rows[0]?.total ?? 0);
+
+    const params: unknown[] = hasSearch ? [like, limit, offset] : [limit, offset];
+    const whereClause = hasSearch
+      ? `WHERE u.id::text ILIKE $1 OR COALESCE(u.email, '') ILIKE $1 OR COALESCE(u.phone, '') ILIKE $1 OR u.display_name ILIKE $1`
+      : '';
+    const limitIdx = hasSearch ? '$2' : '$1';
+    const offsetIdx = hasSearch ? '$3' : '$2';
+
+    const res = await this.pool.query(
+      `SELECT u.id, u.email, u.phone, u.display_name, u.avatar_url,
+              u.email_verified, u.phone_verified,
+              (u.password_hash IS NOT NULL) AS has_password,
+              (u.google_sub IS NOT NULL) AS has_google,
+              u.created_at, u.updated_at,
+              (SELECT COUNT(*)::int FROM accounts a WHERE a.user_id = u.id AND a.is_deleted = FALSE) AS accounts_count,
+              (SELECT COUNT(*)::int FROM transactions t WHERE t.user_id = u.id AND t.is_deleted = FALSE) AS transactions_count,
+              (SELECT COUNT(*)::int FROM budgets b WHERE b.user_id = u.id AND b.is_deleted = FALSE) AS budgets_count,
+              (SELECT COUNT(*)::int FROM goals g WHERE g.user_id = u.id AND g.is_deleted = FALSE) AS goals_count,
+              (SELECT COUNT(*)::int FROM refresh_tokens r WHERE r.user_id = u.id AND r.revoked_at IS NULL AND r.expires_at > NOW()) AS active_sessions_count
+       FROM users u
+       ${whereClause}
+       ORDER BY u.created_at DESC
+       LIMIT ${limitIdx} OFFSET ${offsetIdx}`,
+      params,
+    );
+
+    const users: AdminUserSummary[] = res.rows.map((row) => ({
+      id: String(row.id),
+      email: (row.email as string | null) ?? null,
+      phone: (row.phone as string | null) ?? null,
+      displayName: String(row.display_name ?? 'FinTrack User'),
+      avatarUrl: (row.avatar_url as string | null) ?? null,
+      emailVerified: Boolean(row.email_verified),
+      phoneVerified: Boolean(row.phone_verified),
+      hasPassword: Boolean(row.has_password),
+      hasGoogle: Boolean(row.has_google),
+      createdAt: new Date(row.created_at as string | Date).toISOString(),
+      updatedAt: new Date(row.updated_at as string | Date).toISOString(),
+      accountsCount: Number(row.accounts_count ?? 0),
+      transactionsCount: Number(row.transactions_count ?? 0),
+      budgetsCount: Number(row.budgets_count ?? 0),
+      goalsCount: Number(row.goals_count ?? 0),
+      activeSessionsCount: Number(row.active_sessions_count ?? 0),
+    }));
+
+    return { users, total };
+  }
+
+  async getAdminStats(): Promise<AdminStats> {
+    const res = await this.pool.query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM users) AS total_users,
+        (SELECT COUNT(*)::int FROM users WHERE email_verified = TRUE) AS verified_emails,
+        (SELECT COUNT(*)::int FROM users WHERE google_sub IS NOT NULL) AS google_users,
+        (SELECT COUNT(*)::int FROM accounts WHERE is_deleted = FALSE) AS total_accounts,
+        (SELECT COUNT(*)::int FROM transactions WHERE is_deleted = FALSE) AS total_transactions,
+        (SELECT COUNT(*)::int FROM budgets WHERE is_deleted = FALSE) AS total_budgets,
+        (SELECT COUNT(*)::int FROM goals WHERE is_deleted = FALSE) AS total_goals
+    `);
+    const row = res.rows[0] ?? {};
+    return {
+      totalUsers: Number(row.total_users ?? 0),
+      verifiedEmails: Number(row.verified_emails ?? 0),
+      googleUsers: Number(row.google_users ?? 0),
+      totalAccounts: Number(row.total_accounts ?? 0),
+      totalTransactions: Number(row.total_transactions ?? 0),
+      totalBudgets: Number(row.total_budgets ?? 0),
+      totalGoals: Number(row.total_goals ?? 0),
+    };
   }
 }

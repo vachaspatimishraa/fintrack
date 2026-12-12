@@ -12,6 +12,13 @@ export interface AccessTokenPayload {
   type: 'access';
 }
 
+export interface AdminTokenPayload {
+  sub: string;
+  email: string;
+  role: 'admin';
+  type: 'admin';
+}
+
 export function normalizeEmail(raw: string): string {
   return raw.trim().toLowerCase();
 }
@@ -116,4 +123,33 @@ export function verifyReceiptDownloadSignature(
   const b = Buffer.from(signature, 'hex');
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+export function constantTimeEqualStrings(a: string, b: string): boolean {
+  const digestA = crypto.createHash('sha256').update(a).digest();
+  const digestB = crypto.createHash('sha256').update(b).digest();
+  return crypto.timingSafeEqual(digestA, digestB);
+}
+
+export function signAdminToken(
+  email: string,
+  secret: string,
+  ttlSeconds: number = 3600,
+): string {
+  return jwt.sign({ sub: email, email, role: 'admin', type: 'admin' }, secret, {
+    expiresIn: ttlSeconds,
+    issuer: 'fintrack-admin',
+    audience: 'fintrack-admin-panel',
+  });
+}
+
+export function verifyAdminToken(token: string, secret: string): AdminTokenPayload {
+  const decoded = jwt.verify(token, secret, {
+    issuer: 'fintrack-admin',
+    audience: 'fintrack-admin-panel',
+  }) as AdminTokenPayload;
+  if (decoded.type !== 'admin' || decoded.role !== 'admin' || !decoded.email) {
+    throw new Error('Invalid admin token');
+  }
+  return decoded;
 }

@@ -664,3 +664,244 @@ test('Same user ID can stay signed in across multiple devices, sync changes, and
 
   await app.close();
 });
+
+test('Admin Panel login, stats, user CRUD, session revocation, and deletion', async () => {
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fintrack-admin-'));
+  const env = loadEnv({
+    NODE_ENV: 'test',
+    APP_BASE_URL: 'http://127.0.0.1:8080',
+    JWT_ACCESS_SECRET: 'test-access-secret-value-at-least-32-chars',
+    JWT_REFRESH_SECRET: 'test-refresh-secret-value-at-least-32-chars',
+    RECEIPT_SIGNING_SECRET: 'test-receipt-secret-value-at-least-32-chars',
+    STORAGE_MODE: 'local',
+    LOCAL_UPLOAD_DIR: uploadDir,
+    ADMIN_EMAIL: 'admin@example.com',
+    ADMIN_PASSWORD: 'test-admin-password-123',
+  });
+  const store = new MemoryFinTrackStore();
+  const app = await buildApp({
+    env,
+    store,
+    googleVerifier: new FakeGoogleVerifier(),
+    otpDelivery: new CapturingOtpDelivery(env),
+  });
+
+  // 1. Admin UI page serves with CSP headers
+  const uiRes = await app.inject({ method: 'GET', url: '/admin' });
+  assert.equal(uiRes.statusCode, 200);
+  assert.ok(uiRes.headers['content-security-policy']);
+  assert.ok(uiRes.body.includes('FinTrack Admin'));
+
+  // 2. Unauthenticated admin API call is rejected
+  const unauthUsers = await app.inject({ method: 'GET', url: '/v1/admin/users' });
+  assert.equal(unauthUsers.statusCode, 401);
+
+  // 3. Wrong admin credentials rejected
+  const badLogin = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/login',
+    payload: { email: 'admin@example.com', password: 'wrong' },
+  });
+  assert.equal(badLogin.statusCode, 401);
+
+  // 4. Valid admin login returns token
+  const loginRes = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/login',
+    payload: { email: 'admin@example.com', password: 'test-admin-password-123' },
+  });
+  assert.equal(loginRes.statusCode, 200);
+  const adminToken = loginRes.json().accessToken as string;
+  assert.ok(adminToken);
+
+  // 5. Create user via admin API
+  const createRes = await app.inject({
+    method: 'POST',
+    url: '/v1/admin/users',
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: {
+      displayName: 'Managed User',
+      email: 'managed@elvyntra.com',
+      password: 'Password@123',
+      emailVerified: true,
+    },
+  });
+  assert.equal(createRes.statusCode, 201);
+  const createdId = createRes.json().user.id as string;
+
+  // 6. List & search users + stats
+  const listRes = await app.inject({
+    method: 'GET',
+    url: '/v1/admin/users?search=managed',
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(listRes.statusCode, 200);
+  assert.equal(listRes.json().total, 1);
+  assert.equal(listRes.json().users[0].email, 'managed@elvyntra.com');
+
+  const statsRes = await app.inject({
+    method: 'GET',
+    url: '/v1/admin/stats',
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(statsRes.statusCode, 200);
+  assert.equal(statsRes.json().totalUsers, 1);
+
+  // 7. Update user
+  const patchRes = await app.inject({
+    method: 'PATCH',
+    url: `/v1/admin/users/${createdId}`,
+    headers: { authorization: `Bearer ${adminToken}` },
+    payload: { displayName: 'Updated Managed User', phone: '+919876543210', phoneVerified: true },
+  });
+  assert.equal(patchRes.statusCode, 200);
+  assert.equal(patchRes.json().user.displayName, 'Updated Managed User');
+  assert.equal(patchRes.json().user.phone, '+919876543210');
+
+  // 8. Revoke sessions & delete user
+  const revokeRes = await app.inject({
+    method: 'POST',
+    url: `/v1/admin/users/${createdId}/revoke-sessions`,
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(revokeRes.statusCode, 200);
+
+  const deleteRes = await app.inject({
+    method: 'DELETE',
+    url: `/v1/admin/users/${createdId}`,
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(deleteRes.statusCode, 200);
+
+  const afterList = await app.inject({
+    method: 'GET',
+    url: '/v1/admin/users',
+    headers: { authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(afterList.json().total, 0);
+
+  await app.close();
+});
+
+test('Security hardening: login lockout, CORS allowlist, otp/verify auth, sync validation, and receipt magic bytes', async () => {
+  const { app, otpDelivery } = await setupTestApp();
+
+  // 1. CORS rejects untrusted cross-origin requests
+  const corsRes = await app.inject({
+    method: 'GET',
+    url: '/health',
+    headers: { origin: 'https://evil.example.com' },
+  });
+  assert.equal(corsRes.statusCode, 200);
+  assert.equal(corsRes.headers['access-control-allow-origin'], undefined);
+
+  // 2. Unauthenticated verify_contact is rejected with 401
+  const unauthVerify = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/verify',
+    payload: {
+      channel: 'email',
+      target: 'user@elvyntra.com',
+      purpose: 'verify_contact',
+      otpCode: '123456',
+    },
+  });
+  assert.equal(unauthVerify.statusCode, 401);
+
+  // 3. Invalid phone in /v1/auth/otp/verify returns 400 (not 500)
+  await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/request',
+    payload: { channel: 'email', target: 'sec@elvyntra.com', purpose: 'signup' },
+  });
+  const badPhoneVerify = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/verify',
+    payload: {
+      channel: 'email',
+      target: 'sec@elvyntra.com',
+      purpose: 'signup',
+      otpCode: otpDelivery.sent.at(-1)!.code,
+      phone: 'not-a-phone!',
+    },
+  });
+  assert.equal(badPhoneVerify.statusCode, 400);
+
+  // 4. Create account cleanly then verify login brute-force lockout after 5 failures
+  const signupOk = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/otp/verify',
+    payload: {
+      channel: 'email',
+      target: 'sec@elvyntra.com',
+      purpose: 'signup',
+      otpCode: otpDelivery.sent.at(-1)!.code,
+      password: 'ValidPassword#1',
+    },
+  });
+  assert.equal(signupOk.statusCode, 200);
+  const token = signupOk.json().accessToken as string;
+
+  for (let i = 0; i < 5; i++) {
+    const fail = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      payload: { identifier: 'sec@elvyntra.com', password: 'wrong' },
+    });
+    assert.equal(fail.statusCode, 401);
+  }
+  const locked = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    payload: { identifier: 'sec@elvyntra.com', password: 'ValidPassword#1' },
+  });
+  assert.equal(locked.statusCode, 429);
+  assert.equal(locked.json().error, 'ACCOUNT_LOCKED');
+
+  // 5. Sync push rejects invalid field types with 400
+  const badSync = await app.inject({
+    method: 'POST',
+    url: '/v1/sync/push',
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      transactions: [
+        {
+          id: 'tx-bad',
+          account_id: 'acc-1',
+          amount: -50,
+          transaction_date: 'not-a-date',
+        },
+      ],
+    },
+  });
+  assert.equal(badSync.statusCode, 400);
+
+  // 6. Receipt upload generates randomized key and rejects non-image payloads
+  const presign = await app.inject({
+    method: 'POST',
+    url: '/v1/receipts/presign-upload',
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      accountId: 'acc-1',
+      year: '2026',
+      month: 'December',
+      transactionUuid: 'tx-rand',
+      ext: 'jpg',
+    },
+  });
+  assert.equal(presign.statusCode, 200);
+  const key = presign.json().key as string;
+  assert.ok(!key.endsWith('/tx-rand.jpg'));
+  assert.ok(key.includes('/tx-rand-'));
+
+  const badBytesUpload = await app.inject({
+    method: 'PUT',
+    url: `/v1/receipts/upload?key=${encodeURIComponent(key)}`,
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'image/jpeg' },
+    payload: Buffer.from('not-an-image'),
+  });
+  assert.equal(badBytesUpload.statusCode, 400);
+  assert.equal(badBytesUpload.json().error, 'INVALID_IMAGE');
+
+  await app.close();
+});

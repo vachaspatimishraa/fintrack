@@ -9,6 +9,28 @@ export interface ReceiptRouteDeps {
   storage: ReceiptStorageService;
 }
 
+const MAX_RECEIPT_BYTES = 5 * 1024 * 1024; // 5 MiB
+
+function detectImageType(bytes: Buffer): 'jpg' | 'png' | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
+    return 'jpg';
+  }
+  if (
+    bytes.length >= 8 &&
+    bytes[0] === 0x89 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x4e &&
+    bytes[3] === 0x47 &&
+    bytes[4] === 0x0d &&
+    bytes[5] === 0x0a &&
+    bytes[6] === 0x1a &&
+    bytes[7] === 0x0a
+  ) {
+    return 'png';
+  }
+  return null;
+}
+
 export async function registerReceiptRoutes(
   app: FastifyInstance,
   deps: ReceiptRouteDeps,
@@ -62,6 +84,30 @@ export async function registerReceiptRoutes(
     const body = request.body;
     if (!Buffer.isBuffer(body) || body.length === 0) {
       return reply.code(400).send({ error: 'VALIDATION_ERROR', message: 'Empty image payload.' });
+    }
+    if (body.length > MAX_RECEIPT_BYTES) {
+      return reply.code(413).send({
+        error: 'PAYLOAD_TOO_LARGE',
+        message: 'Receipt image exceeds the 5 MiB size limit.',
+      });
+    }
+    const detectedType = detectImageType(body);
+    if (!detectedType) {
+      return reply.code(400).send({
+        error: 'INVALID_IMAGE',
+        message: 'Receipt file must be a valid JPEG or PNG image.',
+      });
+    }
+    const expectedExt = key.toLowerCase().endsWith('.png')
+      ? 'png'
+      : key.toLowerCase().endsWith('.jpg') || key.toLowerCase().endsWith('.jpeg')
+        ? 'jpg'
+        : null;
+    if (expectedExt !== detectedType) {
+      return reply.code(400).send({
+        error: 'IMAGE_EXTENSION_MISMATCH',
+        message: 'Uploaded image bytes do not match the requested receipt file type.',
+      });
     }
     await storage.writeLocalObject(key, body);
     const downloadUrl = await storage.createSignedDownloadUrl(key);

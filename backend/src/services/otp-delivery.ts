@@ -1,4 +1,4 @@
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import type { AppEnv } from '../config/env.js';
 import type { OtpChannel, OtpPurpose } from '../types/models.js';
 
@@ -104,8 +104,8 @@ function renderBrandedEmail(params: {
 
 export class OtpDeliveryService {
   private readonly env: AppEnv;
-  private readonly transporter: nodemailer.Transporter | null;
-  private readonly brevoFallbackTransporter: nodemailer.Transporter | null;
+  private readonly transporter: Transporter | null;
+  private readonly brevoFallbackTransporter: Transporter | null;
 
   constructor(env: AppEnv) {
     this.env = env;
@@ -117,7 +117,7 @@ export class OtpDeliveryService {
         : null;
   }
 
-  private _buildSmtpTransport(port: number): nodemailer.Transporter {
+  private _buildSmtpTransport(port: number): Transporter {
     return nodemailer.createTransport({
       host: this.env.SMTP_HOST,
       port,
