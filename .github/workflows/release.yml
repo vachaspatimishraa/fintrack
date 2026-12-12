@@ -19,7 +19,7 @@ env:
   FLUTTER_VERSION: '3.50.3'
   API_BASE_URL: 'https://fintrack-backend-agez.onrender.com'
   GOOGLE_WEB_CLIENT_ID: '141496772864-7v9h9kaqrs3fv7o9qqf8gjng1ungu9qr.apps.googleusercontent.com'
-  BUILD_NUMBER: '2007'
+  BUILD_NUMBER: '2008'
 
 jobs:
   android:
@@ -222,7 +222,7 @@ jobs:
           body: |
             ## FinTrack by Elvyntra — Multi-Platform Release
 
-            Includes cross-device Google OAuth browser fallback (`fintrack://auth/callback` on Android/iOS, fixed Windows/macOS browser OAuth, macOS sandbox network entitlements), simultaneous multi-device sessions & foreground-resume sync, LoginScreen GoRouter navigation fix, and 2.5-minute OTP resend cooldown.
+            Includes persistent user login sessions, PBKDF2 PIN/recovery hashing, backend security hardening & Admin Panel support, Gradle 9.3.1 / AGP 9.1.1 / Flutter 3.50.3 Android build updates, cross-device Google OAuth browser fallback (`fintrack://auth/callback`), and simultaneous multi-device sync.
 
             ### Included Builds
             - **Android**: `FinTrack-arm64-v8a-release.apk`, `FinTrack-armeabi-v7a-release.apk`, `FinTrack-x86_64-release.apk`, `FinTrack-universal-release.apk`, `FinTrack-release.aab`
