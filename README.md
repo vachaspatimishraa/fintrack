@@ -11,7 +11,7 @@ Manage multi-wallet accounts, transactions, budgets, savings goals, analytics, a
 [![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Node.js](https://img.shields.io/badge/Node.js-22.x-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon_16+-4169E1?logo=postgresql&logoColor=white)](https://neon.tech)
-[![Release](https://img.shields.io/badge/Release-v1.0.0+2007-success)](https://github.com/vachaspatimishraa/fintrack/releases/latest)
+[![Release](https://img.shields.io/badge/Release-v1.0.0+2009-success)](https://github.com/vachaspatimishraa/fintrack/releases/latest)
 [![Tests](https://img.shields.io/badge/Tests-366%20Flutter%20%2B%2010%20Backend-brightgreen)](#verification)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](#license)
 
@@ -27,7 +27,7 @@ Manage multi-wallet accounts, transactions, budgets, savings goals, analytics, a
 
 ## Download
 
-Download the latest **`FinTrack v1.0.0+2007`** multi-platform builds from the [FinTrack Latest GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/latest) (automated via [release.yml](.github/workflows/release.yml)):
+Download the latest **`FinTrack v1.0.0+2009`** multi-platform builds from the [FinTrack Latest GitHub Release](https://github.com/vachaspatimishraa/fintrack/releases/latest) (automated via [release.yml](.github/workflows/release.yml)):
 
 | Platform | Target Architecture | Format | Size | Download |
 | --- | --- | --- | ---: | --- |
