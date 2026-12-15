@@ -12,6 +12,7 @@ export class LoginAttemptGuard {
   constructor(
     private readonly maxAttempts: number = 5,
     private readonly lockoutMs: number = 5 * 60 * 1000,
+    private readonly maxEntries: number = 50_000,
   ) {}
 
   checkBlocked(key: string): { blocked: false } | { blocked: true; retryAfterSeconds: number } {
@@ -32,6 +33,9 @@ export class LoginAttemptGuard {
 
   recordFailure(key: string): void {
     const now = Date.now();
+    if (this.attempts.size >= this.maxEntries && !this.attempts.has(key)) {
+      this.evictExpired(now);
+    }
     const existing = this.attempts.get(key);
     const nextFailures = existing && existing.lockedUntilMs <= now ? existing.failures + 1 : 1;
     if (nextFailures >= this.maxAttempts) {
@@ -49,5 +53,19 @@ export class LoginAttemptGuard {
 
   clear(key: string): void {
     this.attempts.delete(key);
+  }
+
+  private evictExpired(now: number): void {
+    for (const [k, v] of this.attempts) {
+      if (v.lockedUntilMs > 0 && v.lockedUntilMs <= now) {
+        this.attempts.delete(k);
+      }
+    }
+    if (this.attempts.size >= this.maxEntries) {
+      const oldestKey = this.attempts.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.attempts.delete(oldestKey);
+      }
+    }
   }
 }

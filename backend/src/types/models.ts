@@ -91,6 +91,8 @@ export interface SyncPullResult {
   budgets: Array<Record<string, unknown>>;
   goals: Array<Record<string, unknown>>;
   transactions: Array<Record<string, unknown>>;
+  hasMore?: boolean;
+  nextCursor?: string | null;
 }
 
 export function toPublicUser(user: UserRecord): PublicUser {

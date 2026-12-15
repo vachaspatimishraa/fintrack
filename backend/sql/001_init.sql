@@ -1,4 +1,5 @@
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 CREATE TABLE IF NOT EXISTS users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -32,6 +33,9 @@ CREATE TABLE IF NOT EXISTS otp_codes (
 CREATE INDEX IF NOT EXISTS idx_otp_lookup
   ON otp_codes (channel, target, purpose, created_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_otp_expires_at
+  ON otp_codes (expires_at);
+
 CREATE TABLE IF NOT EXISTS refresh_tokens (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -43,6 +47,18 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user
   ON refresh_tokens (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_expires_at
+  ON refresh_tokens (expires_at);
+
+CREATE INDEX IF NOT EXISTS idx_users_created_at
+  ON users (created_at DESC);
+
+CREATE INDEX IF NOT EXISTS idx_users_email_trgm
+  ON users USING GIN (email gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS idx_users_display_name_trgm
+  ON users USING GIN (display_name gin_trgm_ops);
 
 CREATE TABLE IF NOT EXISTS accounts (
   id UUID PRIMARY KEY,

@@ -297,6 +297,32 @@ export class MemoryFinTrackStore implements FinTrackStore {
     if (changed) await this.persist();
   }
 
+  async purgeExpiredAuthArtifacts(): Promise<{
+    deletedOtps: number;
+    deletedRefreshTokens: number;
+  }> {
+    const nowMs = Date.now();
+    let deletedOtps = 0;
+    for (let i = this.otps.length - 1; i >= 0; i--) {
+      const otp = this.otps[i];
+      if (Date.parse(otp.expiresAt) <= nowMs || otp.consumedAt !== null) {
+        this.otps.splice(i, 1);
+        deletedOtps++;
+      }
+    }
+    let deletedRefreshTokens = 0;
+    for (const [id, tok] of this.refreshTokens.entries()) {
+      if (Date.parse(tok.expiresAt) <= nowMs || tok.revokedAt !== null) {
+        this.refreshTokens.delete(id);
+        deletedRefreshTokens++;
+      }
+    }
+    if (deletedOtps > 0 || deletedRefreshTokens > 0) {
+      await this.persist();
+    }
+    return { deletedOtps, deletedRefreshTokens };
+  }
+
   async pushSyncBatch(userId: string, batch: SyncBatchPayload): Promise<void> {
     const order: SyncEntityTable[] = ['accounts', 'categories', 'budgets', 'goals', 'transactions'];
     this.deferPersist = true;
@@ -315,7 +341,18 @@ export class MemoryFinTrackStore implements FinTrackStore {
     await this.persist();
   }
 
-  async pullSyncDelta(userId: string, sinceIso: string | null): Promise<SyncPullResult> {
+  async pullSyncDelta(
+    userId: string,
+    sinceIso: string | null,
+    options?: { limit?: number },
+  ): Promise<SyncPullResult> {
+    const limit =
+      typeof options?.limit === 'number' && Number.isFinite(options.limit) && options.limit > 0
+        ? Math.min(Math.floor(options.limit), 5000)
+        : null;
+    let hasMore = false;
+    let maxUpdatedAt: string | null = null;
+
     const filterRows = (table: SyncEntityTable) => {
       const results: Array<Record<string, unknown>> = [];
       for (const row of this.tables[table].values()) {
@@ -324,16 +361,36 @@ export class MemoryFinTrackStore implements FinTrackStore {
           results.push(row);
         }
       }
-      return results;
+      results.sort((a, b) =>
+        String(a.updated_at ?? '').localeCompare(String(b.updated_at ?? '')),
+      );
+      const sliced = limit && results.length > limit ? results.slice(0, limit) : results;
+      if (limit && results.length > limit) {
+        hasMore = true;
+      }
+      for (const row of sliced) {
+        const ts = typeof row.updated_at === 'string' ? row.updated_at : null;
+        if (ts && (!maxUpdatedAt || ts > maxUpdatedAt)) {
+          maxUpdatedAt = ts;
+        }
+      }
+      return sliced;
     };
+
+    const accounts = filterRows('accounts');
+    const categories = filterRows('categories');
+    const budgets = filterRows('budgets');
+    const goals = filterRows('goals');
+    const transactions = filterRows('transactions');
 
     return {
       serverTime: new Date().toISOString(),
-      accounts: filterRows('accounts'),
-      categories: filterRows('categories'),
-      budgets: filterRows('budgets'),
-      goals: filterRows('goals'),
-      transactions: filterRows('transactions'),
+      accounts,
+      categories,
+      budgets,
+      goals,
+      transactions,
+      ...(limit ? { hasMore, nextCursor: maxUpdatedAt } : {}),
     };
   }
 

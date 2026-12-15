@@ -13,6 +13,7 @@ import {
 } from '../src/services/otp-delivery.js';
 import { MemoryFinTrackStore } from '../src/store/memory-store.js';
 import type { OtpChannel, OtpPurpose } from '../src/types/models.js';
+import { LoginAttemptGuard } from '../src/utils/login-guard.js';
 
 class FakeGoogleVerifier implements GoogleTokenVerifier {
   async verifyIdToken(idToken: string): Promise<VerifiedGoogleIdentity> {
@@ -902,6 +903,92 @@ test('Security hardening: login lockout, CORS allowlist, otp/verify auth, sync v
   });
   assert.equal(badBytesUpload.statusCode, 400);
   assert.equal(badBytesUpload.json().error, 'INVALID_IMAGE');
+
+  await app.close();
+});
+
+test('Scale & lifecycle: paginated sync pull, expired auth cleanup, bounded LoginAttemptGuard, and 90d refresh TTL', async () => {
+  const { app, store } = await setupTestApp();
+  const env = loadEnv({ NODE_ENV: 'test' });
+  assert.equal(env.REFRESH_TOKEN_TTL_DAYS, 90);
+
+  const regRes = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/google',
+    payload: {
+      idToken: 'valid-google-token',
+    },
+  });
+  assert.equal(regRes.statusCode, 200);
+  const { accessToken: token, user } = regRes.json() as {
+    accessToken: string;
+    user: { id: string };
+  };
+
+  // Push 3 accounts with distinct updated_at timestamps
+  const pushRes = await app.inject({
+    method: 'POST',
+    url: '/v1/sync/push',
+    headers: { authorization: `Bearer ${token}` },
+    payload: {
+      accounts: [
+        { id: 'acc-1', name: 'Wallet 1', updated_at: '2026-01-01T00:00:01.000Z' },
+        { id: 'acc-2', name: 'Wallet 2', updated_at: '2026-01-01T00:00:02.000Z' },
+        { id: 'acc-3', name: 'Wallet 3', updated_at: '2026-01-01T00:00:03.000Z' },
+      ],
+    },
+  });
+  assert.equal(pushRes.statusCode, 200);
+
+  // Page 1 (?limit=2) returns 2 accounts and hasMore=true
+  const page1Res = await app.inject({
+    method: 'GET',
+    url: '/v1/sync/pull?limit=2',
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(page1Res.statusCode, 200);
+  const page1 = page1Res.json();
+  assert.equal(page1.accounts.length, 2);
+  assert.equal(page1.hasMore, true);
+  assert.equal(page1.nextCursor, '2026-01-01T00:00:02.000Z');
+
+  // Page 2 (?since=<nextCursor>&limit=2) returns the remaining 1 account and hasMore=false
+  const page2Res = await app.inject({
+    method: 'GET',
+    url: `/v1/sync/pull?since=${encodeURIComponent(page1.nextCursor)}&limit=2`,
+    headers: { authorization: `Bearer ${token}` },
+  });
+  assert.equal(page2Res.statusCode, 200);
+  const page2 = page2Res.json();
+  assert.equal(page2.accounts.length, 1);
+  assert.equal(page2.accounts[0].id, 'acc-3');
+  assert.equal(page2.hasMore, false);
+
+  // Expired OTPs and expired/revoked refresh tokens are purged while active ones stay intact
+  await store.createOtp({
+    channel: 'email',
+    target: 'scale@elvyntra.com',
+    purpose: 'login',
+    codeHash: 'expired-hash',
+    expiresAt: new Date(Date.now() - 10_000),
+  });
+  await store.createRefreshToken(user.id, 'expired-refresh-hash', new Date(Date.now() - 10_000));
+  await store.createRefreshToken(user.id, 'active-refresh-hash', new Date(Date.now() + 60_000));
+
+  const purged = await store.purgeExpiredAuthArtifacts();
+  assert.equal(purged.deletedOtps, 1);
+  assert.equal(purged.deletedRefreshTokens, 1);
+  assert.ok(await store.findRefreshTokenByHash('active-refresh-hash'));
+  assert.equal(await store.findRefreshTokenByHash('expired-refresh-hash'), null);
+
+  // LoginAttemptGuard bounds in-memory map entries
+  const guard = new LoginAttemptGuard(3, 60_000, 2);
+  guard.recordFailure('ip:1');
+  guard.recordFailure('ip:2');
+  guard.recordFailure('ip:3'); // evicts oldest
+  guard.recordFailure('ip:3');
+  guard.recordFailure('ip:3');
+  assert.equal(guard.checkBlocked('ip:3').blocked, true);
 
   await app.close();
 });

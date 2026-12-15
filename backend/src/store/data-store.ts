@@ -70,9 +70,14 @@ export interface FinTrackStore {
   revokeRefreshTokenById(id: string): Promise<void>;
   deleteRefreshTokenById(id: string): Promise<void>;
   revokeAllUserRefreshTokens(userId: string): Promise<void>;
+  purgeExpiredAuthArtifacts(): Promise<{ deletedOtps: number; deletedRefreshTokens: number }>;
 
   pushSyncBatch(userId: string, batch: SyncBatchPayload): Promise<void>;
-  pullSyncDelta(userId: string, sinceIso: string | null): Promise<SyncPullResult>;
+  pullSyncDelta(
+    userId: string,
+    sinceIso: string | null,
+    options?: { limit?: number },
+  ): Promise<SyncPullResult>;
   listTable(userId: string, table: SyncEntityTable): Promise<Array<Record<string, unknown>>>;
   upsertTableRow(
     userId: string,

@@ -208,13 +208,16 @@ export async function registerSyncRoutes(
     return reply.send({ ok: true, syncedAt: new Date().toISOString() });
   });
 
-  // Incremental delta pull (?since=<ISO8601>)
+  // Incremental delta pull (?since=<ISO8601>&limit=<1..5000>)
   app.get('/v1/sync/pull', { preHandler: requireAuth }, async (request, reply) => {
-    const query = request.query as { since?: string };
+    const query = request.query as { since?: string; limit?: string };
     const since =
       query.since && !Number.isNaN(Date.parse(query.since)) ? query.since : null;
+    const rawLimit = query.limit ? Number.parseInt(query.limit, 10) : NaN;
+    const limit =
+      Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 5000) : undefined;
     const userId = request.authUser!.sub;
-    const result = await store.pullSyncDelta(userId, since);
+    const result = await store.pullSyncDelta(userId, since, limit ? { limit } : undefined);
     const transactions = await Promise.all(
       result.transactions.map((tx) => hydrateTransactionForRead(receiptStorage, userId, tx)),
     );

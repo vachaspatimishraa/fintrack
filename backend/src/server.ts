@@ -18,7 +18,10 @@ async function start() {
 
   if (env.DATABASE_URL) {
     await runMigrations(env.DATABASE_URL, env.DATABASE_SSL);
-    pool = createPgPool(env.DATABASE_URL, env.DATABASE_SSL);
+    pool = createPgPool(env.DATABASE_URL, env.DATABASE_SSL, {
+      max: env.PG_POOL_MAX,
+      statementTimeoutMs: env.PG_STATEMENT_TIMEOUT_MS,
+    });
     store = new PostgresFinTrackStore(pool);
   } else {
     console.info(
@@ -49,7 +52,15 @@ async function start() {
       : undefined,
   });
 
+  const cleanupTimer = setInterval(() => {
+    void store.purgeExpiredAuthArtifacts().catch((err) => {
+      console.warn('Auth artifact cleanup failed:', err instanceof Error ? err.message : err);
+    });
+  }, env.AUTH_CLEANUP_INTERVAL_MS);
+  cleanupTimer.unref();
+
   const close = async () => {
+    clearInterval(cleanupTimer);
     await app.close();
     await pool?.end();
     process.exit(0);

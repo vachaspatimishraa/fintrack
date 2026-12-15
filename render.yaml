@@ -31,7 +31,7 @@ services:
       - key: ACCESS_TOKEN_TTL_SECONDS
         value: "900"
       - key: REFRESH_TOKEN_TTL_DAYS
-        value: "3650"
+        value: "90"
       - key: GOOGLE_WEB_CLIENT_ID
         sync: false
       - key: SMTP_HOST
@@ -50,6 +50,20 @@ services:
         sync: false
       - key: STORAGE_MODE
         value: local
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        value: auto
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: PG_POOL_MAX
+        value: "20"
+      - key: ALLOWED_ORIGINS
+        sync: false
       - key: ALLOW_DEV_OTP_ECHO
         value: "false"
       - key: ADMIN_EMAIL

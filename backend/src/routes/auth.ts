@@ -13,6 +13,7 @@ import {
   type UserRecord,
 } from '../types/models.js';
 import {
+  constantTimeEqualStrings,
   generateOpaqueToken,
   generateOtpCode,
   hashOtp,
@@ -89,7 +90,7 @@ async function verifyAndConsumeOtp(
   }
 
   const incomingHash = hashOtp(env.JWT_ACCESS_SECRET, channel, target, purpose, code.trim());
-  if (incomingHash !== activeOtp.codeHash) {
+  if (!constantTimeEqualStrings(incomingHash, activeOtp.codeHash)) {
     await store.incrementOtpAttempts(activeOtp.id);
     return { ok: false, status: 400, message: 'Invalid OTP code.' };
   }

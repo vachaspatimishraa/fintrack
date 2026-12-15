@@ -23,10 +23,16 @@ function shouldEnableSsl(databaseUrl: string): boolean {
   }
 }
 
+export interface CreatePgPoolOptions {
+  max?: number;
+  statementTimeoutMs?: number;
+}
+
 /** Creates a pg.Pool tuned for both local Postgres and serverless Neon connections. */
 export function createPgPool(
   databaseUrl: string,
   sslMode: DatabaseSslMode = 'auto',
+  options: CreatePgPoolOptions = {},
 ): pg.Pool {
   const enableStrictSsl =
     sslMode === 'true' || (sslMode === 'auto' && shouldEnableSsl(databaseUrl));
@@ -39,9 +45,10 @@ export function createPgPool(
       : enableNoVerifySsl
         ? { ssl: { rejectUnauthorized: false } }
         : {}),
-    max: 10,
+    max: options.max ?? 20,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 15_000,
+    query_timeout: options.statementTimeoutMs ?? 30_000,
   });
 
   // Prevent unhandled pool errors when serverless Postgres (e.g. Neon) closes idle connections.
