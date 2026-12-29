@@ -1,0 +1,16 @@
+{
+  "name": "fintrack-admin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Standalone web Admin Console for FinTrack by Elvyntra.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/generate-config.mjs",
+    "start": "node server.mjs",
+    "dev": "node server.mjs",
+    "check": "node --check server.mjs && node --check scripts/generate-config.mjs && node --check public/app.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

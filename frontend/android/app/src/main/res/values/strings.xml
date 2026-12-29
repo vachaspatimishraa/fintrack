@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_widget_label">FinTrack Wallet Quick Add</string>
+    <string name="wallet_widget_description">Add income or expenses directly to a chosen wallet from your home screen</string>
+</resources>
