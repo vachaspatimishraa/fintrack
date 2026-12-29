@@ -162,6 +162,7 @@ class AuthService {
       final googleUser = await GoogleSignIn.instance.authenticate();
       final idToken = googleUser.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
+        debugPrint('[AUTH] Native Google Sign-In returned empty idToken; falling back to browser OAuth.');
         return await _signInWithBrowserOAuth(client);
       }
 
@@ -233,9 +234,12 @@ class AuthService {
     });
 
     try {
-      // Clear any stale callback queued prior to this sign-in attempt.
+      // Clear any stale callback queued prior to this sign-in attempt, unless it matches this state.
       try {
-        await _authChannel.invokeMethod<String>('consumePendingAuthCallback');
+        final pending = await _authChannel.invokeMethod<String>('consumePendingAuthCallback');
+        if (pending != null && pending.contains(state)) {
+          handleCallbackUrl(pending);
+        }
       } catch (_) {}
 
       final launched = await _openExternalBrowser(authUri);

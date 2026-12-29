@@ -762,7 +762,15 @@ export async function registerAuthRoutes(
     }
 
     if (existing.revokedAt) {
-      // Reuse detection: revoke all tokens for safety
+      const revokedAgoMs = Date.now() - Date.parse(existing.revokedAt);
+      if (revokedAgoMs >= 0 && revokedAgoMs < 60_000) {
+        // Recent rotation retry (e.g., dropped mobile response) — do not wipe all active sessions.
+        return reply.code(401).send({
+          error: 'REFRESH_ALREADY_ROTATED',
+          message: 'Session token was just rotated. Please retry.',
+        });
+      }
+      // Genuine stale reuse detection: revoke all tokens for safety
       await store.revokeAllUserRefreshTokens(existing.userId);
       return reply.code(401).send({ error: 'REFRESH_REVOKED', message: 'Refresh token revoked.' });
     }

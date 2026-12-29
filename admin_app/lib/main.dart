@@ -13,7 +13,6 @@ const Color _slate700 = Color(0xFF334155);
 const Color _slate400 = Color(0xFF94A3B8);
 const Color _slate50 = Color(0xFFF8FAFC);
 const Color _accent = Color(0xFF14B8A6);
-const Color _accentStrong = Color(0xFF098253);
 const Color _accentInk = Color(0xFF042F2E);
 const Color _danger = Color(0xFFEF4444);
 const Color _ok = Color(0xFF22C55E);
@@ -232,10 +231,9 @@ class _AdminRootState extends State<_AdminRoot> {
   static const _storage = FlutterSecureStorage();
   static const _kToken = 'admin_access_token';
   static const _kEmail = 'admin_email';
-  static const _kApiUrl = 'admin_api_url';
 
   bool _booting = true;
-  String _savedApiUrl = _envApiBaseUrl.trim();
+  final String _apiBaseUrl = _envApiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
   _AdminSession? _session;
 
   @override
@@ -246,15 +244,11 @@ class _AdminRootState extends State<_AdminRoot> {
 
   Future<void> _restoreSession() async {
     try {
-      final apiUrl = await _storage.read(key: _kApiUrl);
       final token = await _storage.read(key: _kToken);
       final email = await _storage.read(key: _kEmail);
-      if (apiUrl != null && apiUrl.trim().isNotEmpty) {
-        _savedApiUrl = apiUrl.trim();
-      }
-      if (token != null && token.isNotEmpty && email != null && _savedApiUrl.isNotEmpty) {
+      if (token != null && token.isNotEmpty && email != null && _apiBaseUrl.isNotEmpty) {
         _session = _AdminSession(
-          apiBaseUrl: _savedApiUrl,
+          apiBaseUrl: _apiBaseUrl,
           token: token,
           email: email,
         );
@@ -264,10 +258,8 @@ class _AdminRootState extends State<_AdminRoot> {
   }
 
   Future<void> _saveSession(_AdminSession session) async {
-    _savedApiUrl = session.apiBaseUrl;
     setState(() => _session = session);
     try {
-      await _storage.write(key: _kApiUrl, value: session.apiBaseUrl);
       await _storage.write(key: _kToken, value: session.token);
       await _storage.write(key: _kEmail, value: session.email);
     } catch (_) {}
@@ -290,7 +282,7 @@ class _AdminRootState extends State<_AdminRoot> {
     }
     if (_session == null) {
       return _LoginScreen(
-        initialApiUrl: _savedApiUrl,
+        apiBaseUrl: _apiBaseUrl,
         onSignedIn: _saveSession,
       );
     }
@@ -302,11 +294,11 @@ class _AdminRootState extends State<_AdminRoot> {
 }
 
 class _LoginScreen extends StatefulWidget {
-  final String initialApiUrl;
+  final String apiBaseUrl;
   final Future<void> Function(_AdminSession) onSignedIn;
 
   const _LoginScreen({
-    required this.initialApiUrl,
+    required this.apiBaseUrl,
     required this.onSignedIn,
   });
 
@@ -316,7 +308,6 @@ class _LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<_LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _apiController;
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscure = true;
@@ -324,14 +315,7 @@ class _LoginScreenState extends State<_LoginScreen> {
   String? _error;
 
   @override
-  void initState() {
-    super.initState();
-    _apiController = TextEditingController(text: widget.initialApiUrl);
-  }
-
-  @override
   void dispose() {
-    _apiController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -339,12 +323,17 @@ class _LoginScreenState extends State<_LoginScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    final baseUrl = widget.apiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    if (baseUrl.isEmpty) {
+      setState(() => _error = 'This build is missing ADMIN_API_BASE_URL configuration.');
+      return;
+    }
+
     setState(() {
       _submitting = true;
       _error = null;
     });
 
-    final baseUrl = _apiController.text.trim().replaceAll(RegExp(r'/+$'), '');
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
@@ -392,25 +381,13 @@ class _LoginScreenState extends State<_LoginScreen> {
                       children: [
                         Align(
                           alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(12),
-                              gradient: const LinearGradient(
-                                colors: [_accentStrong, _accent],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                            ),
-                            alignment: Alignment.center,
-                            child: const Text(
-                              'FT',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: Image.asset(
+                              'assets/images/admin_logo.png',
+                              width: 56,
+                              height: 56,
+                              fit: BoxFit.cover,
                             ),
                           ),
                         ),
@@ -425,23 +402,6 @@ class _LoginScreenState extends State<_LoginScreen> {
                           style: TextStyle(color: _slate400, fontSize: 14, height: 1.4),
                         ),
                         const SizedBox(height: 20),
-                        TextFormField(
-                          controller: _apiController,
-                          keyboardType: TextInputType.url,
-                          decoration: const InputDecoration(
-                            labelText: 'Backend API URL',
-                            hintText: 'https://api.example.com',
-                            prefixIcon: Icon(Icons.dns_outlined),
-                          ),
-                          validator: (v) {
-                            final text = (v ?? '').trim();
-                            if (text.isEmpty || !text.startsWith('http')) {
-                              return 'Enter a valid http:// or https:// backend URL.';
-                            }
-                            return null;
-                          },
-                        ),
-                        const SizedBox(height: 14),
                         TextFormField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,

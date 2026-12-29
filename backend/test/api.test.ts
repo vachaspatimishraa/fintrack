@@ -912,10 +912,10 @@ test('Security hardening: login lockout, CORS allowlist, otp/verify auth, sync v
   await app.close();
 });
 
-test('Scale & lifecycle: paginated sync pull, expired auth cleanup, bounded LoginAttemptGuard, and 90d refresh TTL', async () => {
+test('Scale & lifecycle: paginated sync pull, expired auth cleanup, bounded LoginAttemptGuard, and persistent refresh TTL', async () => {
   const { app, store } = await setupTestApp();
   const env = loadEnv({ NODE_ENV: 'test' });
-  assert.equal(env.REFRESH_TOKEN_TTL_DAYS, 90);
+  assert.equal(env.REFRESH_TOKEN_TTL_DAYS, 3650);
 
   const regRes = await app.inject({
     method: 'POST',

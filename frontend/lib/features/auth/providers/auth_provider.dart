@@ -167,10 +167,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e, st) {
       debugPrint('[AUTH] loginWithGoogle error: $e\n$st');
       final msg = e.toString();
-      final isCanceled = (e is BackendAuthException && e.code == 'GOOGLE_CANCELED') ||
-          msg.toLowerCase().contains('canceled') ||
-          msg.toLowerCase().contains('cancelled');
-      if (isCanceled) {
+      final isExplicitCancel = e is BackendAuthException && e.code == 'GOOGLE_CANCELED';
+      if (isExplicitCancel) {
         state = prevState.status == AuthStatus.guest
             ? const AuthState.guest()
             : const AuthState.unauthenticated();

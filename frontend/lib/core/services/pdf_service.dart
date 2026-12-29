@@ -1,6 +1,4 @@
 import 'dart:io';
-import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:path_provider/path_provider.dart';
@@ -8,35 +6,23 @@ import 'package:share_plus/share_plus.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:fintrack/core/utils/formatter.dart';
 
+/// Clean, logo-free, shareable PDF export service.
 class PdfService {
   Future<void> exportTransactions(
     List<TransactionEntity> transactions,
-    String title,
-  ) async {
-    final pdf = pw.Document();
+    String title, {
+    String walletName = 'All Wallets',
+  }) async {
+    final pdf = pw.Document(title: title, author: 'FinTrack');
+    final generatedAt = AppFormatter.formatFriendlyDateTime(DateTime.now());
 
-    // Load logo from assets
-    final logoData = await rootBundle.load('assets/images/logo.png');
-    final logoImage = pw.MemoryImage(logoData.buffer.asUint8List());
-
-    // 1. Load Unicode Font for Hindi support
-    pw.Font? regularFont;
-    pw.Font? boldFont;
-
-    try {
-      // These must be added to assets/fonts and pubspec.yaml by the user
-      final fontData = await rootBundle.load('assets/fonts/NotoSansDevanagari-Regular.ttf');
-      regularFont = pw.Font.ttf(fontData);
-      
-      final boldFontData = await rootBundle.load('assets/fonts/NotoSansDevanagari-Bold.ttf');
-      boldFont = pw.Font.ttf(boldFontData);
-    } catch (e) {
-      // Log warning instead of crashing if font is missing
-      debugPrint('Warning: Unicode font (NotoSansDevanagari) could not be loaded. Hindi characters may not render correctly. Error: $e');
-    }
-
-    final baseStyle = pw.TextStyle(font: regularFont, fontSize: 10);
-    final headerStyle = pw.TextStyle(font: boldFont ?? regularFont, fontWeight: pw.FontWeight.bold, color: PdfColors.white, fontSize: 10);
+    final accent = PdfColor.fromInt(0xFF098253);
+    final slate = PdfColor.fromInt(0xFF0F172A);
+    final muted = PdfColor.fromInt(0xFF475569);
+    final border = PdfColor.fromInt(0xFFE2E8F0);
+    final zebra = PdfColor.fromInt(0xFFF8FAFC);
+    final incomeColor = PdfColor.fromInt(0xFF15803D);
+    final expenseColor = PdfColor.fromInt(0xFFB91C1C);
 
     double totalIncome = 0;
     double totalExpense = 0;
@@ -47,198 +33,146 @@ class PdfService {
         totalExpense += tx.amount;
       }
     }
+    final netBalance = totalIncome - totalExpense;
 
     pdf.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(32),
-        theme: pw.ThemeData.withFont(
-          base: regularFont,
-          bold: boldFont,
-          italic: regularFont,
-          boldItalic: boldFont,
-        ),
-        build: (context) => [
-          // Header
-          pw.Header(
-            level: 0,
-            child: pw.Row(
-              mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-              children: [
-                pw.Row(
-                  children: [
-                    pw.Image(logoImage, width: 32, height: 32),
-                    pw.SizedBox(width: 10),
-                    pw.Text(
-                      'FinTrack',
-                      style: pw.TextStyle(
-                        fontSize: 24,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColor.fromInt(0xFF4A56B8),
-                        font: boldFont ?? regularFont,
-                      ),
-                    ),
-                  ],
-                ),
-                pw.Text(
-                  'Generated: ${AppFormatter.formatDate(DateTime.now())}',
-                  style: baseStyle,
-                ),
-              ],
-            ),
+        margin: const pw.EdgeInsets.all(28),
+        header: (_) => pw.Container(
+          margin: const pw.EdgeInsets.only(bottom: 12),
+          padding: const pw.EdgeInsets.only(bottom: 8),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(bottom: pw.BorderSide(color: accent, width: 1.5)),
           ),
-          pw.SizedBox(height: 10),
-          
-          // Title
-          pw.Text(
-            title,
-            style: pw.TextStyle(
-              fontSize: 18, 
-              fontWeight: pw.FontWeight.bold, 
-              font: boldFont ?? regularFont,
-            ),
-          ),
-          pw.SizedBox(height: 20),
-          
-          // Summary Cards
-          pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: pw.CrossAxisAlignment.end,
             children: [
-              _buildSummaryCard('Total Income', totalIncome, PdfColors.green800, regularFont, boldFont),
-              _buildSummaryCard('Total Expense', totalExpense, PdfColors.red800, regularFont, boldFont),
-              _buildSummaryCard('Net Balance', totalIncome - totalExpense, PdfColors.blue800, regularFont, boldFont),
-            ],
-          ),
-          pw.SizedBox(height: 25),
-          
-          // Transactions Table (Manual implementation to support colors)
-          pw.Table(
-            border: const pw.TableBorder(
-              bottom: pw.BorderSide(color: PdfColors.grey200, width: 0.5),
-              horizontalInside: pw.BorderSide(color: PdfColors.grey200, width: 0.5),
-            ),
-            columnWidths: {
-              0: const pw.FlexColumnWidth(2),
-              1: const pw.FlexColumnWidth(2),
-              2: const pw.FlexColumnWidth(3),
-              3: const pw.FlexColumnWidth(1.5),
-              4: const pw.FlexColumnWidth(1.5),
-            },
-            children: [
-              // Header Row
-              pw.TableRow(
-                decoration: const pw.BoxDecoration(color: PdfColors.indigo),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  _buildTableCell('Date', headerStyle, isHeader: true),
-                  _buildTableCell('Category', headerStyle, isHeader: true),
-                  _buildTableCell('Title', headerStyle, isHeader: true),
-                  _buildTableCell('Income', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
-                  _buildTableCell('Expense', headerStyle, isHeader: true, align: pw.Alignment.centerRight),
+                  pw.Text(
+                    'FinTrack',
+                    style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: accent),
+                  ),
+                  pw.SizedBox(height: 2),
+                  pw.Text(
+                    title,
+                    style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold, color: slate),
+                  ),
                 ],
               ),
-              // Data Rows
-              ...transactions.map((tx) {
-                final isIncome = tx.type == 'income';
-                final amountStr = _formatAmountOnly(tx.amount);
-                
-                return pw.TableRow(
-                  children: [
-                    _buildTableCell(AppFormatter.formatDate(tx.date), baseStyle),
-                    _buildTableCell(tx.category, baseStyle),
-                    _buildTableCell(
-                      tx.title.isNotEmpty ? tx.title : (tx.description.isNotEmpty ? tx.description : 'UPI'),
-                      baseStyle,
-                    ),
-                    _buildTableCell(
-                      isIncome ? amountStr : '',
-                      pw.TextStyle(font: boldFont ?? regularFont, color: PdfColors.green, fontWeight: pw.FontWeight.bold, fontSize: 10),
-                      align: pw.Alignment.centerRight,
-                    ),
-                    _buildTableCell(
-                      !isIncome ? amountStr : '',
-                      pw.TextStyle(font: boldFont ?? regularFont, color: PdfColors.red, fontWeight: pw.FontWeight.bold, fontSize: 10),
-                      align: pw.Alignment.centerRight,
-                    ),
-                  ],
-                );
-              }),
+              pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text('Wallet: $walletName', style: pw.TextStyle(fontSize: 9, color: slate)),
+                  pw.SizedBox(height: 2),
+                  pw.Text('Generated: $generatedAt', style: pw.TextStyle(fontSize: 8.5, color: muted)),
+                ],
+              ),
             ],
           ),
-          
-          // Footer
-          pw.Padding(
-            padding: const pw.EdgeInsets.only(top: 20),
-            child: pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Text(
-                'Financial statement generated via FinTrack App',
-                style: pw.TextStyle(fontSize: 10, color: PdfColors.grey500, font: regularFont),
+        ),
+        footer: (context) => pw.Container(
+          margin: const pw.EdgeInsets.only(top: 10),
+          padding: const pw.EdgeInsets.only(top: 6),
+          decoration: pw.BoxDecoration(
+            border: pw.Border(top: pw.BorderSide(color: border, width: 0.6)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                'FinTrack  |  $walletName  |  ${transactions.length} transactions',
+                style: pw.TextStyle(fontSize: 8, color: muted),
               ),
-            ),
+              pw.Text(
+                'Page ${context.pageNumber} of ${context.pagesCount}',
+                style: pw.TextStyle(fontSize: 8, color: muted),
+              ),
+            ],
+          ),
+        ),
+        build: (_) => [
+          pw.Row(
+            children: [
+              _summaryBox('TOTAL INCOME', totalIncome, incomeColor, zebra, border, muted),
+              pw.SizedBox(width: 8),
+              _summaryBox('TOTAL EXPENSE', totalExpense, expenseColor, zebra, border, muted),
+              pw.SizedBox(width: 8),
+              _summaryBox('NET BALANCE', netBalance, netBalance >= 0 ? accent : expenseColor, zebra, border, muted),
+            ],
+          ),
+          pw.SizedBox(height: 14),
+          pw.TableHelper.fromTextArray(
+            headers: const ['Date', 'Category', 'Title', 'Payment', 'Type', 'Amount'],
+            headerStyle: pw.TextStyle(color: PdfColors.white, fontSize: 8.5, fontWeight: pw.FontWeight.bold),
+            headerDecoration: pw.BoxDecoration(color: slate),
+            cellStyle: pw.TextStyle(fontSize: 8.5, color: slate),
+            oddRowDecoration: pw.BoxDecoration(color: zebra),
+            border: pw.TableBorder.all(color: border, width: 0.4),
+            cellPadding: const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            cellAlignments: {
+              4: pw.Alignment.center,
+              5: pw.Alignment.centerRight,
+            },
+            data: transactions
+                .map(
+                  (tx) => [
+                    AppFormatter.formatDate(tx.date),
+                    tx.category,
+                    tx.title.isNotEmpty ? tx.title : tx.description,
+                    tx.paymentMethod,
+                    tx.type.toUpperCase(),
+                    tx.amount.toStringAsFixed(2),
+                  ],
+                )
+                .toList(),
           ),
         ],
       ),
     );
 
     final dir = await getTemporaryDirectory();
-    final fileName = 'fintrack_report_${DateTime.now().millisecondsSinceEpoch}.pdf';
-    final file = File('${dir.path}/$fileName');
+    final file = File('${dir.path}/fintrack_report_${DateTime.now().millisecondsSinceEpoch}.pdf');
     await file.writeAsBytes(await pdf.save());
 
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path)],
-        text: 'My FinTrack Financial Report',
+        text: 'FinTrack Statement — $walletName ($generatedAt)',
       ),
     );
   }
 
-  static pw.Widget _buildTableCell(String text, pw.TextStyle style, {bool isHeader = false, pw.Alignment align = pw.Alignment.centerLeft}) {
-    return pw.Padding(
-      padding: const pw.EdgeInsets.all(5),
-      child: pw.Container(
-        alignment: align,
-        child: pw.Text(text, style: style),
-      ),
-    );
-  }
-
-  static String _formatAmountOnly(double amount) {
-    // Return numeric value only, no currency symbol
-    return amount.toStringAsFixed(amount % 1 == 0 ? 0 : 2);
-  }
-
-  static pw.Widget _buildSummaryCard(
+  static pw.Widget _summaryBox(
     String label,
     double amount,
-    PdfColor color,
-    pw.Font? regularFont,
-    pw.Font? boldFont,
+    PdfColor valueColor,
+    PdfColor bg,
+    PdfColor border,
+    PdfColor muted,
   ) {
-    return pw.Container(
-      padding: const pw.EdgeInsets.all(12),
-      width: 150,
-      decoration: pw.BoxDecoration(
-        border: pw.Border.all(color: PdfColors.grey300),
-        borderRadius: const pw.BorderRadius.all(pw.Radius.circular(8)),
-      ),
-      child: pw.Column(
-        children: [
-          pw.Text(
-            label,
-            style: pw.TextStyle(fontSize: 10, color: PdfColors.grey600, font: regularFont),
-          ),
-          pw.SizedBox(height: 4),
-          pw.Text(
-            _formatAmountOnly(amount),
-            style: pw.TextStyle(
-              fontSize: 14,
-              fontWeight: pw.FontWeight.bold,
-              color: color,
-              font: boldFont ?? regularFont,
+    return pw.Expanded(
+      child: pw.Container(
+        padding: const pw.EdgeInsets.all(10),
+        decoration: pw.BoxDecoration(
+          color: bg,
+          borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+          border: pw.Border.all(color: border, width: 0.8),
+        ),
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(label, style: pw.TextStyle(fontSize: 8.5, color: muted, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 4),
+            pw.Text(
+              amount.toStringAsFixed(2),
+              style: pw.TextStyle(fontSize: 13, color: valueColor, fontWeight: pw.FontWeight.bold),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

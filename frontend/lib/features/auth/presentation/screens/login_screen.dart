@@ -56,7 +56,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         });
         return;
       }
-      if (next.errorMessage != null && next.errorMessage != previous?.errorMessage) {
+      if (next.errorMessage != null &&
+          (next.errorMessage != previous?.errorMessage ||
+              previous?.status == AuthStatus.loading)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

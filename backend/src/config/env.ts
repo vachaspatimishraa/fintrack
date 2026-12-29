@@ -14,7 +14,7 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   RECEIPT_SIGNING_SECRET: z.string().min(16),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().positive().default(900),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(90),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(3650),
   PG_POOL_MAX: z.coerce.number().int().min(1).max(200).default(20),
   PG_STATEMENT_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(30000),
   AUTH_CLEANUP_INTERVAL_MS: z.coerce.number().int().min(60000).default(3600000),

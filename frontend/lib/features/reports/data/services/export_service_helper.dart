@@ -25,8 +25,10 @@ class ExportServiceHelper {
             'date': tx.date.toIso8601String().split('T').first,
             'category': tx.category,
             'title': tx.title.isNotEmpty ? tx.title : tx.description,
+            'paymentMethod': tx.paymentMethod,
             'type': tx.type,
             'amount': tx.amount,
+            'description': tx.description,
           },
         )
         .toList(growable: false);

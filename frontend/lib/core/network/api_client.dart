@@ -157,16 +157,17 @@ class FinTrackApiClient {
     _currentUser = nextUser;
 
     try {
-      if (_accessToken != null) {
-        await _storage.write(key: _keyAccessToken, value: _accessToken);
-      }
+      // Persist refresh token and user identity first so sessions survive partial writes.
       if (_refreshToken != null) {
         await _storage.write(key: _keyRefreshToken, value: _refreshToken);
+      }
+      await _storage.write(key: _keyUserJson, value: jsonEncode(nextUser.toJson()));
+      if (_accessToken != null) {
+        await _storage.write(key: _keyAccessToken, value: _accessToken);
       }
       if (_expiresAt != null) {
         await _storage.write(key: _keyExpiresAt, value: _expiresAt!.toIso8601String());
       }
-      await _storage.write(key: _keyUserJson, value: jsonEncode(nextUser.toJson()));
     } catch (_) {}
 
     if (!_authController.isClosed) {
@@ -379,7 +380,14 @@ class FinTrackApiClient {
       }
 
       if (res.statusCode == 401) {
-        await clearSession();
+        String code = '';
+        try {
+          code = (_decodeMap(res.body)['error'] as String?) ?? '';
+        } catch (_) {}
+        // Stay signed in unless the server explicitly deleted the account or revoked all sessions.
+        if (code == 'USER_NOT_FOUND' || code == 'REFRESH_REVOKED') {
+          await clearSession();
+        }
       }
       if (!completer.isCompleted) completer.complete(false);
       return false;
