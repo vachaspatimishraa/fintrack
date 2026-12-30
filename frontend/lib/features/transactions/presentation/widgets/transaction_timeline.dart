@@ -1,72 +1,93 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:fintrack/features/transactions/domain/entities/transaction_entity.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/sticky_date_header.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/transaction_tile.dart';
 
+class _DayTransactionGroup {
+  final String label;
+  final List<TransactionEntity> transactions = [];
+  double incomeTotal = 0.0;
+  double expenseTotal = 0.0;
+
+  _DayTransactionGroup({required this.label});
+
+  void add(TransactionEntity tx) {
+    transactions.add(tx);
+    if (tx.type == 'income') {
+      incomeTotal += tx.amount;
+    } else {
+      expenseTotal += tx.amount;
+    }
+  }
+}
+
 class TransactionTimeline extends StatelessWidget {
   final List<TransactionEntity> transactions;
+  final DateTime? now;
 
-  const TransactionTimeline({super.key, required this.transactions});
+  const TransactionTimeline({
+    super.key,
+    required this.transactions,
+    this.now,
+  });
 
-  Map<String, List<TransactionEntity>> _groupTransactions(List<TransactionEntity> list) {
-    final Map<String, List<TransactionEntity>> grouped = {};
+  List<_DayTransactionGroup> _groupTransactions(List<TransactionEntity> list) {
+    final referenceNow = now ?? DateTime.now();
+    final today = DateTime(referenceNow.year, referenceNow.month, referenceNow.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    final Map<DateTime, _DayTransactionGroup> grouped = {};
     for (final tx in list) {
-      final key = _getDateGroupKey(tx.date);
-      if (!grouped.containsKey(key)) {
-        grouped[key] = [];
-      }
-      grouped[key]!.add(tx);
+      final dayKey = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      final group = grouped.putIfAbsent(
+        dayKey,
+        () => _DayTransactionGroup(
+          label: _formatDayLabel(dayKey, today, yesterday),
+        ),
+      );
+      group.add(tx);
     }
-    return grouped;
+    return grouped.values.toList();
   }
 
-  String _getDateGroupKey(DateTime date) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
-    final txDate = DateTime(date.year, date.month, date.day);
-
-    if (txDate == today) {
+  String _formatDayLabel(DateTime dayKey, DateTime today, DateTime yesterday) {
+    if (dayKey == today) {
       return 'Today';
-    } else if (txDate == yesterday) {
+    } else if (dayKey == yesterday) {
       return 'Yesterday';
     } else {
-      // Return month name and year (e.g. July 2026)
-      return _formatMonthYear(date);
+      return DateFormat('d MMM yyyy').format(dayKey);
     }
-  }
-
-  String _formatMonthYear(DateTime date) {
-    const months = [
-      'January', 'February', 'March', 'April', 'May', 'June',
-      'July', 'August', 'September', 'October', 'November', 'December'
-    ];
-    return '${months[date.month - 1]} ${date.year}';
   }
 
   @override
   Widget build(BuildContext context) {
-    final grouped = _groupTransactions(transactions);
+    final groups = _groupTransactions(transactions);
 
     return SliverMainAxisGroup(
-      slivers: grouped.entries.expand((entry) {
+      slivers: groups.expand((group) {
         return [
           SliverPersistentHeader(
             pinned: true,
-            delegate: StickyDateHeaderDelegate(title: entry.key),
+            delegate: StickyDateHeaderDelegate(
+              title: group.label,
+              incomeTotal: group.incomeTotal,
+              expenseTotal: group.expenseTotal,
+            ),
           ),
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
-                  final tx = entry.value[index];
+                  final tx = group.transactions[index];
                   return TransactionTile(
                     key: ValueKey(tx.uuid),
                     transaction: tx,
                   );
                 },
-                childCount: entry.value.length,
+                childCount: group.transactions.length,
               ),
             ),
           ),

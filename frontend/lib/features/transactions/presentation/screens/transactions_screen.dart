@@ -5,7 +5,9 @@ import 'package:fintrack/features/transactions/presentation/controllers/transact
 import 'package:fintrack/features/transactions/presentation/controllers/selection_controller.dart';
 import 'package:fintrack/features/transactions/presentation/screens/add_edit_transaction_screen.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/search_bar.dart';
+import 'package:fintrack/features/transactions/presentation/widgets/seven_day_filter_bar.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/quick_filter_chips.dart';
+import 'package:fintrack/features/transactions/presentation/widgets/inline_quick_add_chips.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/filter_bottom_sheet.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/sort_bottom_sheet.dart';
 import 'package:fintrack/features/transactions/presentation/widgets/transaction_timeline.dart';
@@ -140,12 +142,20 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
           children: [
             if (!isSelectionMode) ...[
               const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                padding: EdgeInsets.fromLTRB(16.0, 8.0, 16.0, 4.0),
                 child: TransactionSearchBar(),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
+                child: SevenDayFilterBar(),
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16.0),
                 child: QuickFilterChips(),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16.0, 2.0, 16.0, 0.0),
+                child: InlineQuickAddChips(),
               ),
             ],
             const SizedBox(height: 8),

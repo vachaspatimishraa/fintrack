@@ -24,12 +24,16 @@ class AddEditTransactionScreen extends ConsumerStatefulWidget {
   final TransactionEntity? transaction;
   final String? initialType;
   final String? initialAccountId;
+  final String? initialCategory;
+  final String? initialTitle;
 
   const AddEditTransactionScreen({
     super.key,
     this.transaction,
     this.initialType,
     this.initialAccountId,
+    this.initialCategory,
+    this.initialTitle,
   });
 
   @override
@@ -127,13 +131,16 @@ class _AddEditTransactionScreenState
 
     _category = isEditing
         ? tx.category
-        : (_type == 'income'
-            ? AppCategories.income.first
-            : AppCategories.expense.first);
+        : ((widget.initialCategory != null &&
+                widget.initialCategory!.trim().isNotEmpty)
+            ? widget.initialCategory!.trim()
+            : (_type == 'income'
+                ? AppCategories.income.first
+                : AppCategories.expense.first));
 
     _accountId = isEditing ? tx.accountId : (widget.initialAccountId ?? '');
     _description = isEditing ? tx.description : '';
-    _titleStr = isEditing ? tx.title : '';
+    _titleStr = isEditing ? tx.title : (widget.initialTitle?.trim() ?? '');
     _paymentMethod = isEditing ? tx.paymentMethod : 'Cash';
     _date = isEditing ? tx.date : DateTime.now();
     _receiptUrl = isEditing ? tx.receiptUrl : null;
@@ -162,7 +169,9 @@ class _AddEditTransactionScreenState
 
     if (tx == null) {
       _loadLastPaymentMethod();
-      _loadDraft();
+      if (widget.initialTitle == null && widget.initialCategory == null) {
+        _loadDraft();
+      }
     }
   }
 

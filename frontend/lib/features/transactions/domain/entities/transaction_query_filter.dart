@@ -1,6 +1,8 @@
 import 'package:fintrack/core/utils/collection_equality.dart';
 import 'package:fintrack/core/utils/date_range.dart';
 
+const Object _unset = Object();
+
 class TransactionQueryFilter {
   final String query;
   final String? type; // income, expense
@@ -36,34 +38,34 @@ class TransactionQueryFilter {
 
   TransactionQueryFilter copyWith({
     String? query,
-    String? type,
+    Object? type = _unset,
     List<String>? categories,
-    String? accountId,
-    String? paymentMethod,
-    DateRange? dateRange,
-    double? minAmount,
-    double? maxAmount,
-    String? amountComparison,
-    bool? hasReceipt,
-    String? syncStatus,
-    bool? isDeleted,
-    bool? isRecurring,
+    Object? accountId = _unset,
+    Object? paymentMethod = _unset,
+    Object? dateRange = _unset,
+    Object? minAmount = _unset,
+    Object? maxAmount = _unset,
+    Object? amountComparison = _unset,
+    Object? hasReceipt = _unset,
+    Object? syncStatus = _unset,
+    Object? isDeleted = _unset,
+    Object? isRecurring = _unset,
     String? sortBy,
   }) {
     return TransactionQueryFilter(
       query: query ?? this.query,
-      type: type ?? this.type,
+      type: identical(type, _unset) ? this.type : type as String?,
       categories: categories ?? this.categories,
-      accountId: accountId ?? this.accountId,
-      paymentMethod: paymentMethod ?? this.paymentMethod,
-      dateRange: dateRange ?? this.dateRange,
-      minAmount: minAmount ?? this.minAmount,
-      maxAmount: maxAmount ?? this.maxAmount,
-      amountComparison: amountComparison ?? this.amountComparison,
-      hasReceipt: hasReceipt ?? this.hasReceipt,
-      syncStatus: syncStatus ?? this.syncStatus,
-      isDeleted: isDeleted ?? this.isDeleted,
-      isRecurring: isRecurring ?? this.isRecurring,
+      accountId: identical(accountId, _unset) ? this.accountId : accountId as String?,
+      paymentMethod: identical(paymentMethod, _unset) ? this.paymentMethod : paymentMethod as String?,
+      dateRange: identical(dateRange, _unset) ? this.dateRange : dateRange as DateRange?,
+      minAmount: identical(minAmount, _unset) ? this.minAmount : minAmount as double?,
+      maxAmount: identical(maxAmount, _unset) ? this.maxAmount : maxAmount as double?,
+      amountComparison: identical(amountComparison, _unset) ? this.amountComparison : amountComparison as String?,
+      hasReceipt: identical(hasReceipt, _unset) ? this.hasReceipt : hasReceipt as bool?,
+      syncStatus: identical(syncStatus, _unset) ? this.syncStatus : syncStatus as String?,
+      isDeleted: identical(isDeleted, _unset) ? this.isDeleted : isDeleted as bool?,
+      isRecurring: identical(isRecurring, _unset) ? this.isRecurring : isRecurring as bool?,
       sortBy: sortBy ?? this.sortBy,
     );
   }
