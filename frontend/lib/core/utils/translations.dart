@@ -241,7 +241,7 @@ class AppTranslations {
       'delete_account': 'Delete Wallet',
       'delete_account_title': 'Delete Wallet?',
       'delete_account_desc':
-          'Are you sure you want to delete {name}?\n\nThe wallet will be removed from this device and your cloud account.\n\nTransactions linked to this wallet will be preserved.',
+          'Are you sure you want to delete your wallet?\n\nThe wallet will be removed from device and your cloud account.\n\nTransactions linked to this wallet will also be removed.',
       'deleted_success': 'deleted successfully.',
       'no_account_selected': 'No Wallet Selected',
       'open_navigation_drawer': 'Open Navigation Drawer',
@@ -539,6 +539,9 @@ class AppTranslations {
       'archive_account': 'वॉलेट संग्रहित करें',
       'restore_from_archive': 'संग्रह से बहाल करें',
       'delete_account': 'वॉलेट हटाएं',
+      'delete_account_title': 'वॉलेट हटाएं?',
+      'delete_account_desc':
+          'क्या आप वाकई अपना वॉलेट हटाना चाहते हैं?\n\nयह वॉलेट इस डिवाइस और आपके क्लाउड खाते से हटा दिया जाएगा।\n\nइस वॉलेट से जुड़े सभी लेन-देन भी हटा दिए जाएंगे।',
       'no_account_selected': 'कोई वॉलेट नहीं चुना गया',
       'open_navigation_drawer': 'नेविगेशन ड्रावर खोलें',
       'share_report': 'रिपोर्ट साझा करें',
