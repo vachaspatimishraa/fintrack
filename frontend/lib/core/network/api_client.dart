@@ -94,6 +94,7 @@ class FinTrackApiClient {
   final String baseUrl;
   final http.Client _http;
   final FlutterSecureStorage _storage;
+  final FlutterSecureStorage _legacyStorage;
   final StreamController<AuthSessionEvent> _authController =
       StreamController<AuthSessionEvent>.broadcast();
 
@@ -102,13 +103,18 @@ class FinTrackApiClient {
   String? _refreshToken;
   DateTime? _expiresAt;
   Future<bool>? _refreshInFlight;
+  bool _isInitialized = false;
 
   FinTrackApiClient({
     required this.baseUrl,
     http.Client? httpClient,
     FlutterSecureStorage? storage,
   })  : _http = httpClient ?? http.Client(),
-        _storage = storage ?? const FlutterSecureStorage();
+        _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+            ),
+        _legacyStorage = storage ?? const FlutterSecureStorage();
 
   bool get isConfigured => baseUrl.isNotEmpty;
   AuthUser? get currentUser => _currentUser;
@@ -122,15 +128,33 @@ class FinTrackApiClient {
   Stream<AuthSessionEvent> get authStateChanges => _authController.stream;
 
   Future<void> initialize() async {
+    if (_isInitialized) return;
+    Future<String?> readWithMigration(String key) async {
+      String? val;
+      try {
+        val = await _storage.read(key: key);
+      } catch (_) {}
+      if ((val == null || val.isEmpty) && !identical(_storage, _legacyStorage)) {
+        try {
+          val = await _legacyStorage.read(key: key);
+          if (val != null && val.isNotEmpty) {
+            await _storage.write(key: key, value: val);
+          }
+        } catch (_) {}
+      }
+      return val;
+    }
+
     try {
-      _accessToken = await _storage.read(key: _keyAccessToken);
-      _refreshToken = await _storage.read(key: _keyRefreshToken);
-      final rawExp = await _storage.read(key: _keyExpiresAt);
+      _refreshToken = await readWithMigration(_keyRefreshToken);
+      _accessToken = await readWithMigration(_keyAccessToken);
+      final rawExp = await readWithMigration(_keyExpiresAt);
       _expiresAt = rawExp != null ? DateTime.tryParse(rawExp) : null;
-      final rawUser = await _storage.read(key: _keyUserJson);
+      final rawUser = await readWithMigration(_keyUserJson);
       if (rawUser != null && rawUser.isNotEmpty) {
         _currentUser = AuthUser.fromJson(jsonDecode(rawUser) as Map<String, dynamic>);
       }
+      _isInitialized = true;
     } catch (_) {
       // Offline / test fallback if secure storage plugin unavailable
     }
@@ -437,6 +461,7 @@ class FinTrackApiClient {
 class BackendConfigService {
   static FinTrackApiClient? _client;
   static bool _initialized = false;
+  static Future<void>? _initFuture;
 
   static bool get isConfigured => BackendConfig.baseUrl.isNotEmpty;
   static bool get isInitialized => _initialized;
@@ -453,9 +478,22 @@ class BackendConfigService {
 
   Future<void> initialize() async {
     if (_initialized) return;
-    final client = FinTrackApiClient(baseUrl: BackendConfig.baseUrl);
-    await client.initialize();
+    if (_initFuture != null) {
+      await _initFuture;
+      return;
+    }
+    final client = _client ?? FinTrackApiClient(baseUrl: BackendConfig.baseUrl);
     _client = client;
-    _initialized = true;
+    _initFuture = () async {
+      await client.initialize();
+      _initialized = true;
+    }();
+    try {
+      await _initFuture;
+    } finally {
+      if (!_initialized) {
+        _initFuture = null;
+      }
+    }
   }
 }

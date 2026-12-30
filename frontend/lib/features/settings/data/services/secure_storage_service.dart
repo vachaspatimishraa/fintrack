@@ -42,7 +42,7 @@ class SecureStorageService {
   }
 
   Future<String> getTimeout() async {
-    return await _storage.read(key: _timeoutKey) ?? 'immediately';
+    return await _storage.read(key: _timeoutKey) ?? '1_min';
   }
 
   Future<void> saveLastAuthTime(int timestamp) async {

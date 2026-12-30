@@ -92,13 +92,11 @@ class _SecuritySettingsScreenState
 
     final String statusSubtitle;
     if (!isProtected) {
-      statusSubtitle = 'Turn on App Lock to protect your financial data';
-    } else if (settings.hasPin && settings.biometricEnabled && _biometricsAvailable) {
-      statusSubtitle = 'Protected with 4-digit PIN & Biometrics';
+      statusSubtitle = 'Turn on one lock mode to protect your financial data';
     } else if (settings.hasPin) {
-      statusSubtitle = 'Protected with 4-digit App PIN';
+      statusSubtitle = 'App Lock (4-digit PIN) is active';
     } else {
-      statusSubtitle = 'Protected with Device Authentication';
+      statusSubtitle = 'Screen Lock (Device Biometric / Password) is active';
     }
 
     return Container(
@@ -162,43 +160,52 @@ class _SecuritySettingsScreenState
     );
   }
 
+  String _currentLockMode(SettingsEntity settings) {
+    if (!settings.appLockEnabled) return 'off';
+    return settings.hasPin ? 'app_pin' : 'screen_lock';
+  }
+
   Widget _buildAppLockCard(SettingsEntity settings) {
     final theme = Theme.of(context);
+    final mode = _currentLockMode(settings);
     return Card(
       child: Column(
         children: [
-          SwitchListTile.adaptive(
-            title: Text(
-              context.translate('app_lock'),
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          RadioListTile<String>(
+            value: 'off',
+            groupValue: mode,
+            activeColor: AppColors.primary,
+            title: const Text('Off', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('No lock required when opening FinTrack'),
+            secondary: _leadingIcon(Icons.lock_open_rounded, AppColors.slate),
+            onChanged: (_) => _disableAppLock(settings),
+          ),
+          const Divider(height: 1),
+          RadioListTile<String>(
+            value: 'app_pin',
+            groupValue: mode,
+            activeColor: AppColors.primary,
+            title: const Text('App Lock (4-Digit PIN)', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('Use only a dedicated FinTrack PIN'),
+            secondary: _leadingIcon(Icons.pin_rounded, AppColors.primary),
+            onChanged: (_) => _selectAppPinLock(settings),
+          ),
+          const Divider(height: 1),
+          RadioListTile<String>(
+            value: 'screen_lock',
+            groupValue: mode,
+            activeColor: AppColors.primary,
+            title: const Text('Screen Lock (Biometric / Password)', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: Text(
+              _biometricsAvailable
+                  ? 'Use only your phone lock (biometric with cancel → password fallback)'
+                  : 'Use your device PIN, pattern, or password',
             ),
-            subtitle: Text(context.translate('require_auth_desc')),
-            secondary: Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: settings.appLockEnabled
-                    ? AppColors.primary.withValues(alpha: 0.14)
-                    : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                settings.appLockEnabled ? Icons.lock_rounded : Icons.lock_open_rounded,
-                color: settings.appLockEnabled
-                    ? AppColors.primary
-                    : theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            value: settings.appLockEnabled,
-            onChanged: (val) {
-              if (val) {
-                _enableAppLock(settings);
-              } else {
-                _disableAppLock(settings);
-              }
-            },
+            secondary: _leadingIcon(Icons.fingerprint_rounded, AppColors.sky),
+            onChanged: (_) => _selectScreenLock(settings),
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 260),
+            duration: const Duration(milliseconds: 220),
             curve: Curves.easeInOut,
             child: settings.appLockEnabled
                 ? Column(
@@ -220,36 +227,12 @@ class _SecuritySettingsScreenState
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                _buildTimeoutChip(
-                                  'immediately',
-                                  context.translate('require_auth_immediately'),
-                                  settings.sessionTimeout,
-                                ),
-                                _buildTimeoutChip(
-                                  '1_min',
-                                  context.translate('require_auth_1_min'),
-                                  settings.sessionTimeout,
-                                ),
-                                _buildTimeoutChip(
-                                  '5_min',
-                                  context.translate('require_auth_5_min'),
-                                  settings.sessionTimeout,
-                                ),
-                                _buildTimeoutChip(
-                                  '15_min',
-                                  context.translate('require_auth_15_min'),
-                                  settings.sessionTimeout,
-                                ),
-                                _buildTimeoutChip(
-                                  '30_min',
-                                  '30 minutes',
-                                  settings.sessionTimeout,
-                                ),
-                                _buildTimeoutChip(
-                                  'never',
-                                  'Never',
-                                  settings.sessionTimeout,
-                                ),
+                                _buildTimeoutChip('immediately', context.translate('require_auth_immediately'), settings.sessionTimeout),
+                                _buildTimeoutChip('1_min', context.translate('require_auth_1_min'), settings.sessionTimeout),
+                                _buildTimeoutChip('5_min', context.translate('require_auth_5_min'), settings.sessionTimeout),
+                                _buildTimeoutChip('15_min', context.translate('require_auth_15_min'), settings.sessionTimeout),
+                                _buildTimeoutChip('30_min', '30 minutes', settings.sessionTimeout),
+                                _buildTimeoutChip('never', 'Never', settings.sessionTimeout),
                               ],
                             ),
                           ],
@@ -265,72 +248,25 @@ class _SecuritySettingsScreenState
   }
 
   Widget _buildAuthMethodsCard(SettingsEntity settings) {
+    if (!settings.hasPin) {
+      return Card(
+        child: ListTile(
+          leading: _leadingIcon(Icons.fingerprint_rounded, AppColors.sky),
+          title: const Text('Screen Lock Active', style: TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: const Text('Cancel biometric anytime to unlock with your phone PIN or password.'),
+        ),
+      );
+    }
     return Card(
       child: Column(
         children: [
           ListTile(
             leading: _leadingIcon(Icons.pin_rounded, AppColors.primary),
-            title: Text(
-              settings.hasPin ? 'Change App PIN' : 'Set 4-Digit App PIN',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              settings.hasPin
-                  ? '4-digit PIN is active'
-                  : 'Add a dedicated FinTrack PIN for quick unlock',
-            ),
+            title: const Text('Change App PIN', style: TextStyle(fontWeight: FontWeight.w600)),
+            subtitle: const Text('Only App PIN is active (Screen Lock is off)'),
             trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => _handleSetOrChangePin(settings),
           ),
-          if (settings.hasPin) ...[
-            const Divider(height: 1),
-            ListTile(
-              leading: _leadingIcon(Icons.backspace_outlined, AppColors.rose),
-              title: const Text(
-                'Remove App PIN',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text('Fall back to device lock only'),
-              onTap: _handleRemovePin,
-            ),
-          ],
-          if (_biometricsAvailable) ...[
-            const Divider(height: 1),
-            SwitchListTile.adaptive(
-              secondary: _leadingIcon(Icons.fingerprint_rounded, AppColors.sky),
-              title: Text(
-                context.translate('biometric_unlock'),
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: const Text('Use Fingerprint or Face Unlock'),
-              value: settings.biometricEnabled,
-              onChanged: (val) async {
-                final messenger = ScaffoldMessenger.of(context);
-                if (val) {
-                  final verified = await BiometricService().authenticate(
-                    reason: 'Verify biometrics to enable Biometric Unlock',
-                    biometricEnabled: true,
-                  );
-                  if (!verified) {
-                    if (mounted) {
-                      messenger.showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Biometric verification failed or no biometric is enrolled on this device.',
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                    return;
-                  }
-                }
-                await ref
-                    .read(settingsControllerProvider)
-                    .toggleBiometricEnabled(val);
-              },
-            ),
-          ],
         ],
       ),
     );
@@ -481,7 +417,7 @@ class _SecuritySettingsScreenState
     );
   }
 
-  Future<void> _enableAppLock(SettingsEntity settings) async {
+  Future<void> _selectAppPinLock(SettingsEntity settings) async {
     final ctrl = ref.read(settingsControllerProvider);
     if (!settings.hasPin) {
       final newPin = await PinSetupSheet.showCreate(context);
@@ -495,18 +431,55 @@ class _SecuritySettingsScreenState
         }
       }
     }
-    if (_biometricsAvailable && !settings.biometricEnabled) {
-      final hasEnrolled = await BiometricService().hasEnrolledBiometrics();
-      if (hasEnrolled) {
-        await ctrl.toggleBiometricEnabled(true);
-      }
-    }
+    // Mutually exclusive: App PIN ON, Screen Lock / Biometric OFF.
+    await ctrl.toggleBiometricEnabled(false);
     await ctrl.toggleAppLock(true);
     await ref.read(lockProvider.notifier).unlock();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(context.translate('app_lock_enabled_success')),
+        const SnackBar(
+          content: Text('App Lock (PIN) enabled. Screen Lock is turned off.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  Future<void> _selectScreenLock(SettingsEntity settings) async {
+    final ctrl = ref.read(settingsControllerProvider);
+    if (settings.hasPin) {
+      final verified = await PinSetupSheet.showVerify(
+        context,
+        title: 'Switch to Screen Lock',
+        subtitle: 'Verify your current App PIN to switch modes',
+        onVerify: ctrl.verifyPin,
+      );
+      if (!verified || !mounted) return;
+      await ctrl.removePin();
+    }
+    final verifiedDevice = await BiometricService().authenticate(
+      reason: 'Confirm your device screen lock to enable Screen Lock',
+      biometricEnabled: _biometricsAvailable,
+    );
+    if (!verifiedDevice) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Screen lock verification canceled or unavailable.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    // Mutually exclusive: Screen Lock ON, App PIN removed.
+    await ctrl.toggleBiometricEnabled(true);
+    await ctrl.toggleAppLock(true);
+    await ref.read(lockProvider.notifier).unlock();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Screen Lock enabled. App PIN lock is turned off.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -518,18 +491,20 @@ class _SecuritySettingsScreenState
     if (settings.hasPin) {
       final verified = await PinSetupSheet.showVerify(
         context,
-        title: 'Disable App Lock',
+        title: 'Turn Off Lock',
         subtitle: 'Enter your current PIN to turn off App Lock',
         onVerify: ctrl.verifyPin,
       );
       if (!verified || !mounted) return;
     }
 
+    await ctrl.toggleBiometricEnabled(false);
     await ctrl.toggleAppLock(false);
+    await ref.read(lockProvider.notifier).unlock();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('App Lock disabled'),
+          content: Text('Lock disabled'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -565,27 +540,6 @@ class _SecuritySettingsScreenState
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('App PIN updated'),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-
-  Future<void> _handleRemovePin() async {
-    final ctrl = ref.read(settingsControllerProvider);
-    final verified = await PinSetupSheet.showVerify(
-      context,
-      title: 'Remove App PIN',
-      subtitle: 'Enter your current PIN to remove it',
-      onVerify: ctrl.verifyPin,
-    );
-    if (!verified || !mounted) return;
-
-    await ctrl.removePin();
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('App PIN removed'),
           behavior: SnackBarBehavior.floating,
         ),
       );

@@ -60,13 +60,19 @@ class _AuthenticationGuardState extends ConsumerState<AuthenticationGuard>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    setState(() {
-      _isAppBackground =
-          state == AppLifecycleState.paused || state == AppLifecycleState.inactive;
-    });
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    // Only blur/lock on true backgrounding (`paused`), never on `inactive`
+    // (which fires during system dialogs, share sheets, and biometric prompts).
+    final isBackground = state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden;
+    if (_isAppBackground != isBackground) {
+      setState(() => _isAppBackground = isBackground);
+    }
+    if (state == AppLifecycleState.paused) {
       ref.read(lockProvider.notifier).handleAppPaused();
     } else if (state == AppLifecycleState.resumed) {
+      if (_isAppBackground) {
+        setState(() => _isAppBackground = false);
+      }
       ref.read(lockProvider.notifier).handleAppResumed();
       if (ref.read(authProvider).status == AuthStatus.authenticated) {
         unawaited(ref.read(syncStatusProvider.notifier).triggerSyncIfDue());
@@ -88,6 +94,11 @@ class _AuthenticationGuardState extends ConsumerState<AuthenticationGuard>
         lockState: lockState,
         onPinCompleted: (pin) => ref.read(lockProvider.notifier).authenticateWithPin(pin),
         onBiometricAuth: () => ref.read(lockProvider.notifier).authenticate(
+              context.translate('authenticate_reason'),
+            ),
+        onDeviceCredentialAuth: () => ref
+            .read(lockProvider.notifier)
+            .authenticateWithDeviceCredential(
               context.translate('authenticate_reason'),
             ),
       );
@@ -133,11 +144,13 @@ class _LockOverlay extends StatefulWidget {
   final AppLockState lockState;
   final Future<bool> Function(String pin) onPinCompleted;
   final Future<bool> Function() onBiometricAuth;
+  final Future<bool> Function() onDeviceCredentialAuth;
 
   const _LockOverlay({
     required this.lockState,
     required this.onPinCompleted,
     required this.onBiometricAuth,
+    required this.onDeviceCredentialAuth,
   });
 
   @override
@@ -206,14 +219,16 @@ class _LockOverlayState extends State<_LockOverlay>
     if (!mounted) return;
     setState(() => _biometricsAvailable = available);
 
+    // Only auto-prompt biometrics in Screen Lock mode (`!hasPin`), and never in a loop.
     final shouldAutoPrompt =
         !_biometricTriggered &&
-        (!widget.lockState.hasPin ||
-            (widget.lockState.biometricEnabled && available));
+        !widget.lockState.hasPin &&
+        widget.lockState.biometricEnabled &&
+        available;
 
     if (shouldAutoPrompt) {
       _biometricTriggered = true;
-      Future.delayed(const Duration(milliseconds: 200), () {
+      Future.delayed(const Duration(milliseconds: 220), () {
         if (mounted) widget.onBiometricAuth();
       });
     }
@@ -245,6 +260,11 @@ class _LockOverlayState extends State<_LockOverlay>
     }
     if (err == 'too_many_attempts') {
       return 'Too many attempts. Please wait a moment.';
+    }
+    if (err == 'auth_canceled') {
+      return widget.lockState.hasPin
+          ? 'Biometric canceled. Enter your App PIN.'
+          : 'Biometric canceled. Use your screen password/PIN below or try again.';
     }
     return context.translate('auth_failed');
   }
@@ -406,14 +426,14 @@ class _LockOverlayState extends State<_LockOverlay>
                                     ],
                                     SizedBox(
                                       width: double.infinity,
-                                      height: 56,
+                                      height: 54,
                                       child: FilledButton.icon(
                                         onPressed: widget.onBiometricAuth,
                                         style: FilledButton.styleFrom(
                                           backgroundColor: AppColors.primary,
                                           foregroundColor: Colors.white,
                                           shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(16),
+                                            borderRadius: BorderRadius.circular(14),
                                           ),
                                         ),
                                         icon: Icon(
@@ -423,12 +443,34 @@ class _LockOverlayState extends State<_LockOverlay>
                                         ),
                                         label: Text(
                                           widget.lockState.error != null
-                                              ? navContext.translate('try_again')
-                                              : navContext.translate('unlock_application'),
+                                              ? 'Try Biometric Again'
+                                              : 'Unlock with Biometric',
+                                          maxLines: 1,
+                                          softWrap: false,
                                           style: const TextStyle(
-                                            fontSize: 16,
+                                            fontSize: 15,
                                             fontWeight: FontWeight.bold,
                                           ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 50,
+                                      child: OutlinedButton.icon(
+                                        onPressed: widget.onDeviceCredentialAuth,
+                                        style: OutlinedButton.styleFrom(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(14),
+                                          ),
+                                        ),
+                                        icon: const Icon(Icons.password_rounded),
+                                        label: const Text(
+                                          'Use Screen PIN / Password',
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: TextStyle(fontWeight: FontWeight.w600),
                                         ),
                                       ),
                                     ),

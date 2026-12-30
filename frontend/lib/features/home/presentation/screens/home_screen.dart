@@ -415,32 +415,39 @@ class HomeAppBar extends ConsumerWidget implements PreferredSizeWidget {
                       ),
                     ),
                     onPressed: () async {
-                      Navigator.pop(context); // Dismiss bottom sheet
-                      showDialog(
-                        context: context,
+                      final rootNavigator = Navigator.of(context, rootNavigator: true);
+                      final messenger = ScaffoldMessenger.of(context);
+                      final walletName = dashboard.currentAccount?.name ?? 'Wallet';
+                      final transactions = dashboard.recentTransactions;
+                      Navigator.pop(context); // Dismiss bottom sheet cleanly first
+
+                      BuildContext? dialogContext;
+                      showDialog<void>(
+                        context: rootNavigator.context,
                         barrierDismissible: false,
-                        builder: (context) => const Center(
-                          child: CircularProgressIndicator(),
-                        ),
+                        builder: (ctx) {
+                          dialogContext = ctx;
+                          return const PopScope(
+                            canPop: false,
+                            child: Center(child: CircularProgressIndicator()),
+                          );
+                        },
                       );
                       try {
-                        await homeController.exportPdf(
-                          dashboard.recentTransactions,
-                          dashboard.currentAccount?.name ?? 'Wallet',
-                        );
-                        if (context.mounted) {
-                          Navigator.pop(context); // Dismiss loading dialog
-                        }
+                        await homeController.exportPdf(transactions, walletName);
                       } catch (e, stackTrace) {
                         debugPrint('PDF export failed: $e\n$stackTrace');
-                        if (context.mounted) {
-                          Navigator.pop(context); // Dismiss loading dialog
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text('Failed to export PDF: ${e.toString()}'),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text('Failed to export PDF: ${e.toString()}'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      } finally {
+                        if (dialogContext != null && dialogContext!.mounted) {
+                          Navigator.of(dialogContext!, rootNavigator: true).pop();
+                        } else if (rootNavigator.canPop()) {
+                          rootNavigator.pop();
                         }
                       }
                     },

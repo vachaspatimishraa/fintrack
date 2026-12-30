@@ -149,7 +149,7 @@ class LockNotifier extends StateNotifier<AppLockState> {
   }
 
   void handleAppPaused() {
-    if (state.appLockEnabled && state.isUnlocked) {
+    if (state.appLockEnabled && state.isUnlocked && !state.authenticationInProgress) {
       state = state.copyWith(suspendedAt: DateTime.now());
     }
   }
@@ -253,6 +253,26 @@ class LockNotifier extends StateNotifier<AppLockState> {
     await unlock();
   }
 
+  Future<bool> authenticateWithDeviceCredential(String reason) async {
+    if (state.authenticationInProgress || state.isUnlocked) {
+      return false;
+    }
+    state = state.copyWith(authenticationInProgress: true, clearError: true);
+    try {
+      final service = _ref.read(biometricServiceProvider);
+      final success = await service.authenticateDeviceCredential(reason);
+      if (success) {
+        await unlock();
+        return true;
+      }
+      state = state.copyWith(authenticationInProgress: false, error: 'auth_canceled');
+      return false;
+    } catch (e) {
+      state = state.copyWith(authenticationInProgress: false, error: 'auth_fail');
+      return false;
+    }
+  }
+
   Future<bool> authenticate(String reason) async {
     if (state.authenticationInProgress || state.isUnlocked) {
       return false;
@@ -278,13 +298,13 @@ class LockNotifier extends StateNotifier<AppLockState> {
         await unlock();
         return true;
       } else {
-        if (kDebugMode) debugPrint('APP LOCK: Authentication Failed');
-        state = state.copyWith(authenticationInProgress: false, error: 'auth_fail');
+        if (kDebugMode) debugPrint('APP LOCK: Authentication Canceled/Failed');
+        state = state.copyWith(authenticationInProgress: false, error: 'auth_canceled');
         return false;
       }
     } catch (e) {
       if (kDebugMode) debugPrint('APP LOCK: Authentication ERROR: $e');
-      state = state.copyWith(authenticationInProgress: false, error: e.toString());
+      state = state.copyWith(authenticationInProgress: false, error: 'auth_fail');
       return false;
     }
   }

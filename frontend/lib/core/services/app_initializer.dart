@@ -15,7 +15,7 @@ class AppInitializer {
 
     try {
       await _backendService.initialize().timeout(
-        const Duration(seconds: 5),
+        const Duration(seconds: 15),
         onTimeout: () {
           throw TimeoutException('Backend session restore timed out.');
         },

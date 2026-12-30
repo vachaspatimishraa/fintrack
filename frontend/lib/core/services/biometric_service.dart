@@ -35,13 +35,14 @@ class BiometricService {
   }) async {
     try {
       if (!biometricEnabled && Platform.isAndroid) {
-        return await _authenticateDeviceCredential(reason);
+        return await authenticateDeviceCredential(reason);
       }
 
       return await _auth.authenticate(
         localizedReason: reason,
         options: const AuthenticationOptions(
-          stickyAuth: true,
+          // stickyAuth: false lets users cancel biometric cleanly without getting re-prompted in a loop.
+          stickyAuth: false,
           biometricOnly: false,
           useErrorDialogs: true,
         ),
@@ -55,22 +56,33 @@ class BiometricService {
               e.code == 'NotEnrolled' ||
               e.code == 'PasscodeNotSet' ||
               e.code == 'OtherOperatingSystem')) {
-        return await _authenticateDeviceCredential(reason);
+        return await authenticateDeviceCredential(reason);
       }
       return false;
     }
   }
 
-  Future<bool> _authenticateDeviceCredential(String reason) async {
+  /// Prompts the OS screen lock (PIN / Pattern / Password), bypassing fingerprint/face.
+  Future<bool> authenticateDeviceCredential(String reason) async {
     try {
-      final result = await _channel.invokeMethod<bool>(
-        'authenticateDeviceCredential',
-        {
-          'title': 'Security Verification',
-          'description': reason,
-        },
+      if (Platform.isAndroid) {
+        final result = await _channel.invokeMethod<bool>(
+          'authenticateDeviceCredential',
+          {
+            'title': 'Unlock FinTrack',
+            'description': reason,
+          },
+        );
+        return result ?? false;
+      }
+      return await _auth.authenticate(
+        localizedReason: reason,
+        options: const AuthenticationOptions(
+          stickyAuth: false,
+          biometricOnly: false,
+          useErrorDialogs: true,
+        ),
       );
-      return result ?? false;
     } on PlatformException {
       return false;
     }
